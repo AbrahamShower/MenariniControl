@@ -1,0 +1,1546 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#121314">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Menarini">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Menarini Control de Asistencia</title>
+<meta name="claude:search" content="Prototipo de una plataforma web de control de asistencia a eventos con perfiles de administración, agencia y control de acceso. Permite cargar asistentes desde Excel, generar credenciales con QR, escanear entradas y salidas desde el móvil y consultar informes de asistencia. Diseño corporativo con barra negra y acentos coral, similar a una herramienta de acreditación o check-in de congresos.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Source+Sans+3:wght@400;600;700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+/* Layout: black corporate top bar, wide white working area, square edges and red accents in the menarini.es manner */
+:root{
+  --red:#E8303D; --red-ink:#C81E2B; --red-soft:#FDECEE;
+  --ink:#212529; --muted:#686C73; --bg:#FFFFFF; --surface:#F5F5F6; --surface-2:#ECEDEF; --line:#E1E2E5;
+  --bar:#121314; --bar-ink:#FFFFFF;
+  --ok:#1C8A57; --ok-soft:#E5F4EC; --warn:#B87400; --warn-soft:#FDF2DD; --info:#2F5D9E; --info-soft:#E7EEF8;
+  --display:"Rajdhani","Arial Narrow",system-ui,sans-serif;
+  --text:"Source Sans 3","Source Sans Pro",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+/* tema único claro, como menarini.es: se ve igual en cualquier navegador */
+:root{color-scheme:light}
+*{box-sizing:border-box}
+html,body{min-height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--text);font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bar)}
+button,input,select{font:inherit;color:inherit}
+h1,h2,h3{font-family:var(--display);margin:0;line-height:1.05;text-wrap:balance}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.eyebrow{font-family:var(--display);font-weight:600;letter-spacing:.08em;text-transform:uppercase;font-size:13px;color:var(--red)}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+
+/* top bar */
+.bar{background:var(--bar);color:var(--bar-ink);position:sticky;top:env(safe-area-inset-top,0px);z-index:9}
+.bar .wrap{display:flex;align-items:center;gap:20px;min-height:60px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px;font-family:var(--display);white-space:nowrap}
+.brand .logo{width:38px;height:38px;display:block;flex:none}
+.login .hero .brand .logo{width:60px;height:60px}
+.login .hero .brand span{font-size:17px}
+.host .top .logo{width:30px;height:30px;display:block;flex:none}
+.btn.coral{background:#E53D4E;border-color:#E53D4E;color:#fff}
+.btn.coral:hover{background:#C92F3F;border-color:#C92F3F}
+.brand b{font-size:26px;font-weight:700;letter-spacing:.02em}
+.brand b i{font-style:normal;color:var(--red)}
+.brand span{font-size:15px;font-weight:500;opacity:.75;border-left:1px solid rgba(255,255,255,.3);padding-left:12px}
+.nav{display:flex;gap:4px;flex:1;overflow-x:auto;scrollbar-width:none}
+.nav button{background:none;border:0;color:rgba(255,255,255,.72);font-family:var(--display);font-weight:600;font-size:16px;padding:18px 12px 15px;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+.nav button:hover{color:#fff}
+.nav button[aria-current="page"]{color:#fff;border-bottom-color:var(--red)}
+.who{display:flex;align-items:center;gap:10px;font-size:14px;margin-left:auto}
+.who .role{font-family:var(--display);font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-size:12px;padding:3px 8px;background:var(--red);color:#fff}
+.who .role.ag{background:#fff;color:#121314}
+.who button{background:none;border:1px solid rgba(255,255,255,.35);color:#fff;padding:5px 10px;cursor:pointer;font-size:13px}
+.who button:hover{border-color:#fff}
+
+/* page */
+main{padding-block:28px 64px}
+.pagehead{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:24px}
+.pagehead h1{font-size:clamp(34px,5vw,52px);font-weight:500}
+.pagehead h1 em{font-style:normal;color:var(--red)}
+.pagehead p{margin:6px 0 0;color:var(--muted);max-width:62ch}
+.scope{display:inline-flex;align-items:center;gap:8px;font-size:14px;background:var(--surface);border-left:3px solid var(--red);padding:8px 12px;margin-bottom:20px}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--ink);background:transparent;padding:9px 16px;cursor:pointer;font-weight:600;font-size:15px;min-height:40px;text-decoration:none}
+.btn:hover{background:var(--surface)}
+.btn.primary{background:var(--red);border-color:var(--red);color:#fff}
+.btn.primary:hover{background:var(--red-ink);border-color:var(--red-ink)}
+.btn.dark{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.btn.ghost{border-color:var(--line)}
+.btn.sm{padding:5px 10px;min-height:32px;font-size:14px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn svg{width:18px;height:18px;flex:none}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:28px}
+.stat{padding:18px 20px;border-left:1px solid var(--line)}
+.stat:first-child{border-left:0;padding-left:0}
+.stat b{display:block;font-family:var(--display);font-size:44px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
+.stat b small{font-size:22px;color:var(--muted);font-weight:500}
+.stat span{color:var(--muted);font-size:14px}
+@media (max-width:760px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat:nth-child(3){border-left:0;padding-left:0}.stat:nth-child(n+3){border-top:1px solid var(--line)}}
+
+/* filters */
+.filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;align-items:center}
+.filters select,.filters input,.field input,.field select{border:1px solid var(--line);background:var(--bg);padding:8px 10px;min-height:40px}
+.filters input{min-width:0;flex:1 1 200px;max-width:320px}
+
+/* event list */
+.events{display:grid;gap:0;border-top:1px solid var(--line)}
+.ev{display:grid;grid-template-columns:96px minmax(0,1fr) 200px 170px 24px;gap:20px;align-items:center;padding:18px 8px;border-bottom:1px solid var(--line);cursor:pointer;background:none;border-left:0;border-right:0;border-top:0;text-align:left;width:100%}
+.ev:hover{background:var(--surface)}
+.ev .date{font-family:var(--display);line-height:1}
+.ev .date b{font-size:36px;font-weight:600;display:block}
+.ev .date span{font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+.ev h3{font-size:22px;font-weight:600;margin-bottom:4px}
+.ev .meta{color:var(--muted);font-size:14px}
+.ev .bar-mini{height:4px;background:var(--surface-2);margin-top:6px}
+.ev .bar-mini i{display:block;height:100%;background:var(--red)}
+.ev .arrow{color:var(--red)}
+@media (max-width:860px){.ev{grid-template-columns:64px minmax(0,1fr);row-gap:8px}.ev .c3,.ev .c4{grid-column:2}.ev .arrow{display:none}.ev .date b{font-size:28px}}
+
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:3px 9px;white-space:nowrap}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.p-borrador{background:var(--surface-2);color:var(--muted)}
+.p-prep{background:var(--info-soft);color:var(--info)}
+.p-live{background:var(--red-soft);color:var(--red-ink)}
+.p-live::before{animation:pulse 1.4s infinite}
+.p-cierre{background:var(--warn-soft);color:var(--warn)}
+.p-cerrado{background:var(--ok-soft);color:var(--ok)}
+.p-dentro{background:var(--ok-soft);color:var(--ok)}
+.p-fuera{background:var(--warn-soft);color:var(--warn)}
+.p-pend{background:var(--surface-2);color:var(--muted)}
+@keyframes pulse{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.p-live::before{animation:none}}
+
+/* event detail */
+.back{background:none;border:0;color:var(--muted);cursor:pointer;padding:0;font-size:14px;margin-bottom:10px}
+.back:hover{color:var(--red)}
+.evhead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:end;margin-bottom:22px}
+.evhead h1{font-size:clamp(30px,4.4vw,48px);font-weight:500;margin:6px 0 8px}
+.evhead .meta{display:flex;gap:18px;flex-wrap:wrap;color:var(--muted);font-size:15px}
+@media (max-width:760px){.evhead{grid-template-columns:1fr}}
+
+.phases{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:26px;border:1px solid var(--line)}
+.phase{padding:14px 18px;border-left:1px solid var(--line);background:none;border-top:0;border-right:0;border-bottom:3px solid transparent;text-align:left;cursor:pointer;display:grid;gap:4px}
+.phase:first-child{border-left:0}
+.phase:hover{background:var(--surface)}
+.phase[aria-selected="true"]{border-bottom-color:var(--red);background:var(--surface)}
+.phase .k{font-family:var(--display);font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--red)}
+.phase .t{font-family:var(--display);font-size:22px;font-weight:600}
+.phase .s{font-size:13px;color:var(--muted)}
+@media (max-width:640px){.phase{padding:10px 10px}.phase .t{font-size:17px}.phase .s{display:none}}
+
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:28px;align-items:start}
+@media (max-width:980px){.grid2{grid-template-columns:1fr}}
+.panel{border:1px solid var(--line);padding:20px}
+.panel h2{font-size:24px;font-weight:600;margin-bottom:6px}
+aside .panel+.panel{margin-top:16px}
+.steps{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:0}
+.steps li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.steps li:first-child{border-top:0}
+.steps .dot{width:22px;height:22px;border:2px solid var(--line);display:grid;place-items:center;font-size:12px;font-weight:700;font-family:var(--display)}
+.steps .done .dot{background:var(--ok);border-color:var(--ok);color:#fff}
+.steps .cur .dot{border-color:var(--red);color:var(--red)}
+.steps small{display:block;color:var(--muted);font-size:13px}
+
+.drop{border:2px dashed var(--line);padding:22px;display:grid;gap:10px;justify-items:start;margin-bottom:18px}
+.drop.over{border-color:var(--red);background:var(--red-soft)}
+.drop h3{font-size:22px;font-weight:600}
+
+.tablewrap{overflow-x:auto;border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th{font-family:var(--display);text-transform:uppercase;letter-spacing:.06em;font-size:12.5px;font-weight:700;text-align:left;color:var(--muted);padding:10px 12px;border-bottom:1px solid var(--line);background:var(--surface);white-space:nowrap}
+td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+td.r,th.r{text-align:right}
+.qrthumb{width:34px;height:34px;display:block;background:#fff;padding:2px;cursor:pointer;border:1px solid var(--line)}
+.qrthumb svg{width:100%;height:100%;display:block}
+.sent{color:var(--ok);font-weight:600;font-size:13px}
+.notsent{color:var(--muted);font-size:13px}
+.more{padding:10px 12px;font-size:14px;color:var(--muted);border-top:1px solid var(--line)}
+
+/* live */
+.live{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:1px solid var(--line);margin-bottom:20px}
+.live div{padding:16px 18px;border-left:1px solid var(--line)}
+.live div:first-child{border-left:0}
+.live b{font-family:var(--display);font-size:40px;font-weight:600;line-height:1;display:block}
+.live span{font-size:14px;color:var(--muted)}
+.live .g b{color:var(--ok)} .live .o b{color:var(--warn)}
+@media (max-width:640px){.live{grid-template-columns:repeat(2,minmax(0,1fr))}.live div:nth-child(3){border-left:0}.live div:nth-child(n+3){border-top:1px solid var(--line)}}
+.feed{list-style:none;margin:0;padding:0;max-height:420px;overflow:auto}
+.feed li{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:14.5px;align-items:center}
+.feed li:first-child{border-top:0}
+.feed time{font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px}
+
+/* report */
+.chart svg{width:100%;height:auto;display:block}
+.chart .ax{fill:var(--muted);font-size:11px;font-family:var(--text)}
+.chart .gl{stroke:var(--line)}
+.chart .b{fill:var(--red)}
+.chart .b2{fill:var(--ink)}
+.chart .b3{fill:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}
+.legend i.b{background:var(--red)} .legend i.b2{background:var(--ink)} .legend i.b3{background:var(--muted)}
+.ev .date.rng b{font-size:28px}
+.chart .bl{fill:var(--ink);font-size:11px;font-weight:600;font-family:var(--text)}
+.sentbox{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;background:var(--ok-soft);color:var(--ink);margin-bottom:18px}
+.sentbox b{color:var(--ok)}
+
+/* agencies */
+.agencies{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-top:1px solid var(--line)}
+.ag{padding:22px 20px 22px 0;border-bottom:1px solid var(--line)}
+.ag+.ag{padding-left:20px;border-left:1px solid var(--line)}
+.ag h3{font-size:26px;font-weight:600;margin-bottom:4px}
+.ag dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:14px 0 0;font-size:14.5px}
+.ag dt{color:var(--muted)} .ag dd{margin:0}
+@media (max-width:860px){.agencies{grid-template-columns:1fr}.ag+.ag{padding-left:0;border-left:0}}
+
+/* login */
+.login{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+.login .hero{background:var(--bar);color:#fff;padding:48px max(32px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;justify-content:space-between;gap:40px;position:relative;overflow:hidden}
+.login .hero h1{font-size:clamp(44px,6vw,84px);font-weight:400;max-width:12ch}
+.login .hero h1 b{font-weight:700;color:var(--red)}
+.login .hero p{max-width:46ch;color:rgba(255,255,255,.75);font-size:17px}
+.login .hero .figs{display:flex;gap:36px;flex-wrap:wrap}
+.login .hero .figs b{font-family:var(--display);font-size:40px;font-weight:700;display:block;line-height:1}
+.login .hero .figs span{font-size:14px;color:rgba(255,255,255,.65)}
+.login .hero>*{position:relative;z-index:1}
+.login .hero::after{content:"";position:absolute;right:-150px;top:-150px;width:300px;height:300px;border:40px solid var(--red);transform:rotate(45deg);z-index:0}
+.login .pick{padding:48px max(24px,env(safe-area-inset-right,0px)) 48px 40px;display:flex;flex-direction:column;justify-content:center;gap:22px}
+.login .pick h2{font-size:34px;font-weight:600}
+.prof{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;text-align:left;border:1px solid var(--line);background:var(--bg);padding:14px 16px;cursor:pointer}
+.prof:hover{border-color:var(--red)}
+.prof .av{width:44px;height:44px;display:grid;place-items:center;font-family:var(--display);font-weight:700;font-size:18px;background:var(--surface-2)}
+.prof.admin .av{background:var(--red);color:#fff}
+.prof b{display:block;font-size:17px}
+.prof span{font-size:14px;color:var(--muted)}
+.prof em{font-style:normal;font-size:12px;font-family:var(--display);font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.proflist{display:grid;gap:10px}
+.demo-note{font-size:13px;color:var(--muted);border-top:1px solid var(--line);padding-top:14px}
+@media (max-width:860px){.login .hero .figs,.login .hero p{display:none}.login .hero h1{font-size:40px}.login{grid-template-columns:1fr;min-height:0}.login .hero{padding:32px max(16px,env(safe-area-inset-left,0px))}.login .hero::after{width:160px;height:160px;border-width:24px;right:-90px;top:-90px}.login .pick{padding:28px max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px))}}
+
+/* login form */
+.loginform{display:grid;gap:16px;max-width:420px;width:100%}
+.lg-err{background:var(--red-soft);color:var(--red-ink);padding:10px 12px;font-size:14px}
+.demo-box{display:grid;gap:8px;border:1px dashed var(--line);padding:14px;margin-top:6px}
+.demo-box select{border:1px solid var(--line);background:var(--bg);padding:8px 10px;min-height:40px;width:100%}
+.linkbtn{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:13px;padding:0}
+
+/* hostess */
+.host{min-height:100vh;display:flex;flex-direction:column;background:var(--bg)}
+.host .top{background:var(--bar);color:#fff;padding:12px max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px));display:flex;gap:12px;align-items:center;position:sticky;top:env(safe-area-inset-top,0px);z-index:5}
+.host .top h1{font-size:20px;font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.host .top button{background:none;border:1px solid rgba(255,255,255,.4);color:#fff;padding:6px 10px;cursor:pointer;font-size:14px}
+.host .body{max-width:560px;width:100%;margin:0 auto;padding:18px max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px));display:grid;gap:16px}
+.counter{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line)}
+.counter div{padding:12px;text-align:center;border-left:1px solid var(--line)}
+.counter div:first-child{border-left:0}
+.counter b{font-family:var(--display);font-size:34px;font-weight:700;line-height:1;display:block}
+.counter span{font-size:13px;color:var(--muted)}
+.mode{display:grid;grid-template-columns:1fr 1fr;border:2px solid var(--ink)}
+.mode button{border:0;background:none;padding:14px;font-family:var(--display);font-size:20px;font-weight:700;cursor:pointer;letter-spacing:.03em}
+.mode button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.scanbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:var(--red);color:#fff;border:0;min-height:170px;cursor:pointer;font-family:var(--display);font-size:28px;font-weight:700;width:100%}
+.scanbtn:hover{background:var(--red-ink)}
+.scanbtn svg{width:58px;height:58px}
+.scanbtn small{font-family:var(--text);font-size:14px;font-weight:400;opacity:.85}
+.result{padding:18px;border-left:6px solid var(--muted);background:var(--surface);display:grid;gap:4px}
+.result .h{font-family:var(--display);font-size:24px;font-weight:700}
+.result.ok{border-color:var(--ok);background:var(--ok-soft)} .result.ok .h{color:var(--ok)}
+.result.warn{border-color:var(--warn);background:var(--warn-soft)} .result.warn .h{color:var(--warn)}
+.result.err{border-color:var(--red);background:var(--red-soft)} .result.err .h{color:var(--red-ink)}
+.result .n{font-size:20px;font-weight:700}
+.search input{width:100%;border:1px solid var(--line);padding:12px;font-size:17px;background:var(--bg)}
+.hits{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-top:0}
+.hits li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:10px 12px;border-top:1px solid var(--line);align-items:center}
+.hits small{display:block;color:var(--muted);font-size:13px}
+
+/* control de acceso */
+.evcard,.person{display:grid;gap:4px;border:1px solid var(--line);padding:14px 16px}
+.evcard b{font-family:var(--display);font-size:22px;font-weight:600;line-height:1.1}
+.person b{font-size:24px;font-weight:700}
+.person .pill{justify-self:start;margin-top:4px}
+.choice{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.choice button{min-height:110px;font-family:var(--display);font-size:28px;font-weight:700;border:2px solid var(--ink);background:var(--bg);cursor:pointer;letter-spacing:.03em}
+.choice .cin.sug{background:var(--ok);border-color:var(--ok);color:#fff}
+.choice .cout.sug{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.result.big{border-left:0;border-top:6px solid var(--muted);padding:26px 20px;text-align:center;justify-items:center}
+.result.big .ic{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-size:34px;font-weight:700;color:#fff;background:var(--muted)}
+.result.big.ok{border-top-color:var(--ok)} .result.big.warn{border-top-color:var(--warn)} .result.big.err{border-top-color:var(--red)}
+.result.big.ok .ic{background:var(--ok)} .result.big.warn .ic{background:var(--warn)} .result.big.err .ic{background:var(--red)}
+.result.big .h{font-size:30px}
+.result .t{font-family:var(--display);font-size:20px;font-weight:600}
+.scanbtn.sm{min-height:90px;font-size:22px;flex-direction:row}
+.scanbtn.sm svg{width:34px;height:34px}
+.who .role.val{background:var(--ok);color:#fff}
+.prof.val .av{background:var(--ink);color:var(--bg)}
+.prof.val .av svg{width:22px;height:22px}
+.vlist{display:grid;gap:12px}
+.vev{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--bg);padding:18px;cursor:pointer;width:100%}
+.vev:hover{border-color:var(--red)}
+.vev:disabled{opacity:.55;cursor:not-allowed;border-color:var(--line)}
+.selev{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--surface);border-left:4px solid var(--red);padding:12px 14px}
+.selev>span{display:grid;gap:2px;min-width:0}
+.selev b{font-family:var(--display);font-size:20px;font-weight:600;line-height:1.1}
+.selev .muted{font-size:13px}
+.vev.now{border:2px solid var(--red)}
+.vev h3{font-size:24px;font-weight:600;margin:8px 0 4px}
+.vev .go{display:grid;justify-items:center;gap:4px;background:var(--red);color:#fff;padding:14px 16px;font-family:var(--display);font-weight:700;font-size:16px}
+.vev .go svg{width:30px;height:30px}
+
+/* credential */
+.iconbtn{display:inline-grid;place-items:center;width:36px;height:36px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.iconbtn:hover{border-color:var(--red);color:var(--red)}
+.iconbtn svg{width:18px;height:18px}
+.credprev{margin:16px auto;width:min(320px,100%);aspect-ratio:2/3;display:grid;place-items:center;background:var(--surface);max-width:100%}
+.credprev img{width:100%;height:100%;display:block;box-shadow:0 6px 24px rgba(0,0,0,.18)}
+
+/* validación por email */
+.valbox{display:grid;gap:10px;padding:18px 20px;border-top:6px solid var(--info);background:var(--info-soft);font-size:16px}
+.valbox .h{font-family:var(--display);font-size:26px;font-weight:700;color:var(--info);display:flex;align-items:center;gap:10px;line-height:1.1}
+.valbox .h svg{width:28px;height:28px;flex:none}
+.valbox .wait{display:flex;align-items:center;gap:10px;font-weight:600}
+.valbox .note{font-size:14px}
+.spin{width:18px;height:18px;border:3px solid var(--info);border-right-color:transparent;border-radius:50%;animation:spin 1s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+.btn.big{width:100%;min-height:56px;font-size:17px}
+.demo-inline{justify-content:center}
+.hs.s-pending .hs-act .scanbtn{min-height:90px;font-size:22px}
+.person .pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+@media (min-width:700px){.valbox{padding:24px 26px;font-size:18px}.valbox .h{font-size:34px}.valbox .h svg{width:36px;height:36px}.btn.big{min-height:64px;font-size:19px}}
+
+/* modo demo */
+.tip{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--red);color:#fff;border:0;padding:0;font:italic 700 13px/1 Georgia,"Times New Roman",serif;cursor:pointer;vertical-align:middle;margin-left:8px;box-shadow:0 0 0 4px var(--red-soft);animation:tipin .25s ease-out;flex:none;text-transform:none;letter-spacing:0}
+.tip:hover,.tip[aria-expanded="true"]{background:var(--red-ink)}
+h1 .tip{width:24px;height:24px;font-size:15px;vertical-align:super}
+th .tip{width:18px;height:18px;font-size:12px;margin-left:6px}
+.tip.abs{position:absolute;top:-10px;right:-10px;margin:0;z-index:3}
+.tip.center{justify-self:center;margin:0}
+.stats,.live,.phases,.events{position:relative}
+.pop{position:fixed;z-index:70;background:var(--bar);color:#fff;padding:14px 16px;border-top:3px solid var(--red);box-shadow:0 12px 32px rgba(0,0,0,.3);font-size:14.5px;line-height:1.45}
+.pop b{display:block;font-family:var(--display);font-size:19px;font-weight:700;margin-bottom:4px}
+.pop p{margin:0;color:rgba(255,255,255,.85)}
+.demotgl{display:inline-flex;align-items:center;gap:8px;background:none;border:0;color:#fff;cursor:pointer;font-size:13px;padding:4px 2px;white-space:nowrap}
+.demotgl .sw{width:34px;height:20px;border-radius:10px;background:rgba(255,255,255,.28);position:relative;transition:background .2s;flex:none}
+.demotgl .sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s}
+.demotgl[aria-checked="true"] .sw{background:var(--red)}
+.demotgl[aria-checked="true"] .sw::after{transform:translateX(14px)}
+.demotgl.light{color:var(--ink)} .demotgl.light .sw{background:var(--surface-2)} .demotgl.light[aria-checked="true"] .sw{background:var(--red)}
+.host .top .demotgl{font-size:12px}
+
+/* control de acceso: móvil e iPad */
+.host{min-height:100vh;min-height:100dvh}
+.host button,.host label,.host .vev{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.host .top .ag{opacity:.6;font-weight:500}
+.host .top .exit{min-height:36px;white-space:nowrap}
+.host .top .exit .short{display:none}
+.host .body{flex:1;align-content:start}
+.hs{display:grid;gap:16px}
+.hs-info,.hs-act{display:grid;gap:14px;align-content:start;min-width:0}
+.person .muted{font-size:15px}
+.result .d{font-size:15px}
+.cancel{width:100%;min-height:48px}
+.howto{list-style:none;margin:0;padding:0;display:none;counter-reset:h}
+.howto li{counter-increment:h;display:grid;grid-template-columns:40px 1fr;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line);font-size:17px}
+.howto li:first-child{border-top:0}
+.howto li::before{content:counter(h);width:36px;height:36px;display:grid;place-items:center;background:var(--ink);color:var(--bg);font-family:var(--display);font-weight:700;font-size:18px}
+.demo-row{justify-content:center;border-top:1px solid var(--line);padding-top:14px}
+.pickhead h2{font-size:30px;font-weight:600;margin-top:4px}
+.pickhead p{margin:6px 0 0}
+.vev .vtxt{display:grid;gap:2px;min-width:0}
+/* teléfono */
+@media (max-width:560px){
+  .host .top{gap:10px;padding-top:10px;padding-bottom:10px}
+  .host .top h1{font-size:18px}
+  .host .top .ag{display:none}
+  .host .top .demotgl .lbl{display:none}
+  .host .top .exit .long{display:none}
+  .host .top .exit .short{display:inline}
+  .host .body{padding-top:14px;gap:14px}
+  .selev{padding:10px 12px}
+  .selev b{font-size:18px}
+  .scanbtn{min-height:max(220px,46vh);min-height:max(220px,46dvh)}
+  .scanbtn.sm{min-height:96px}
+  .choice button{min-height:max(120px,22vh)}
+  .person b{font-size:26px}
+  .result.big{padding:22px 16px}
+  .result.big .h{font-size:26px}
+  .pickhead h2{font-size:26px}
+  .vev{grid-template-columns:1fr;padding:16px}
+  .vev .go{grid-auto-flow:column;justify-content:center;align-items:center;gap:10px;padding:12px;font-size:18px}
+  .vev .go svg{width:24px;height:24px}
+  .vev h3{font-size:21px}
+  .demo-row .btn{flex:1 1 140px}
+}
+/* iPad y tabletas */
+@media (min-width:700px){
+  .host .top{padding-top:14px;padding-bottom:14px}
+  .host .top h1{font-size:22px}
+  .host .top .logo{width:36px;height:36px}
+  .host .body{max-width:780px;padding-top:28px;gap:22px}
+  .selev{padding:16px 20px}
+  .selev b{font-size:26px}
+  .selev .muted{font-size:15px}
+  .linkbtn{font-size:15px}
+  .scanbtn{min-height:max(320px,38vh);font-size:42px}
+  .scanbtn svg{width:96px;height:96px}
+  .scanbtn small{font-size:18px}
+  .scanbtn.sm{min-height:130px;font-size:30px}
+  .scanbtn.sm svg{width:44px;height:44px}
+  .person{padding:20px 22px}
+  .person b{font-size:36px}
+  .person .muted{font-size:17px}
+  .evcard b{font-size:26px}
+  .choice{gap:16px}
+  .choice button{min-height:max(200px,20vh);font-size:44px}
+  .cancel{min-height:56px;font-size:17px}
+  .result.big{padding:40px 28px}
+  .result.big .ic{width:100px;height:100px;font-size:54px}
+  .result.big .h{font-size:44px}
+  .result .n{font-size:30px}
+  .result .t{font-size:26px}
+  .result .d{font-size:17px}
+  .pickhead h2{font-size:38px}
+  .vev{padding:24px}
+  .vev h3{font-size:28px}
+  .vev .muted{font-size:16px}
+  .vev .go{padding:18px 22px;font-size:18px}
+  .vev .go svg{width:38px;height:38px}
+}
+/* horizontal: información a la izquierda, acciones a la derecha */
+@media (orientation:landscape) and (min-width:900px), (orientation:landscape) and (min-width:600px) and (max-height:520px){
+  .host .body{max-width:1180px}
+  .hs{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:stretch}
+  .howto{display:grid;align-content:center;border:1px solid var(--line);padding:8px 22px}
+  .hs-act .scanbtn{min-height:max(300px,56vh)}
+  .hs.s-idle .hs-info{align-content:stretch}
+  .hs.s-result .hs-act .scanbtn{min-height:max(220px,40vh)}
+  .vlist{grid-template-columns:repeat(auto-fill,minmax(380px,1fr))}
+}
+@media (orientation:landscape) and (max-height:520px){
+  .host .body{padding-top:12px;gap:12px}
+  .host .top{padding-top:8px;padding-bottom:8px}
+  .selev{padding:8px 14px} .selev b{font-size:18px}
+  .hs-act .scanbtn{min-height:max(180px,56vh);font-size:30px} .scanbtn svg{width:56px;height:56px}
+  .hs.s-result .hs-act .scanbtn{min-height:max(150px,46vh);font-size:24px}
+  .choice button{min-height:max(130px,38vh);font-size:30px}
+  .result.big{padding:18px} .result.big .ic{width:56px;height:56px;font-size:30px} .result.big .h{font-size:26px} .result .n{font-size:20px}
+  .person b{font-size:24px}
+  .howto li{padding:8px 0;font-size:15px}
+}
+@keyframes tipin{from{transform:scale(.4);opacity:0}}
+@media (prefers-reduced-motion:reduce){.tip{animation:none}.demotgl .sw,.demotgl .sw::after{transition:none}}
+
+/* modal + toast */
+.scrim{position:fixed;inset:0;background:rgba(10,10,11,.55);display:grid;place-items:center;z-index:50;padding:16px}
+.modal{background:var(--bg);width:min(560px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:26px;border-top:4px solid var(--red)}
+.modal h2{font-size:30px;font-weight:600;margin-bottom:6px}
+.modal form{display:grid;gap:14px;margin-top:16px}
+.field{display:grid;gap:5px}
+.field label{font-size:14px;font-weight:600}
+.field input,.field select{width:100%}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:480px){.two{grid-template-columns:1fr}}
+.qrbig{background:#fff;padding:14px;width:min(280px,100%);margin:14px auto;display:block}
+.qrbig svg{width:100%;height:auto;display:block}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--bar);color:#fff;padding:12px 18px;z-index:60;max-width:calc(100% - 32px);font-size:15px;border-left:4px solid var(--red);box-shadow:0 8px 30px rgba(0,0,0,.25)}
+.empty{padding:40px 20px;text-align:center;border:1px solid var(--line);color:var(--muted)}
+.empty h3{font-size:24px;color:var(--ink);margin-bottom:6px}
+.demo-chip{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border:1px solid currentColor;padding:1px 6px;color:var(--muted)}
+</style>
+
+</head>
+<body>
+<div id="app"></div>
+<div id="layer"></div>
+
+<script>
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const DAY = 864e5, MIN = 6e4;
+const fmtDate = ts => new Date(ts).toLocaleDateString("es-ES",{day:"numeric",month:"long",year:"numeric"});
+const fmtTime = ts => new Date(ts).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"});
+const fmtDur = ms => { const m = Math.round(ms/MIN); return m < 60 ? m+" min" : Math.floor(m/60)+" h "+String(m%60).padStart(2,"0")+" min"; };
+const MONTHS = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+const norm = s => String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").trim();
+const uid = p => p + Math.random().toString(36).slice(2,9);
+/* eventos de varios días: mismo horario cada día, de la fecha de inicio a la de fin */
+function evDays(ev){ const s=new Date(ev.start), e=new Date(ev.end), out=[]; for(let i=0;i<31;i++){ const d=new Date(s.getFullYear(), s.getMonth(), s.getDate()+i); if(d>e) break; out.push(d.getTime()); } return out.length?out:[new Date(s.getFullYear(),s.getMonth(),s.getDate()).getTime()]; }
+const tod = ts => { const d=new Date(ts); return d.getHours()*60+d.getMinutes(); };
+const dayWindow = (ev, d) => [d+tod(ev.start)*MIN, d+tod(ev.end)*MIN];
+const dayIndex = (ev, ts=Date.now()) => { const k=new Date(ts).toDateString(); return evDays(ev).findIndex(d=>new Date(d).toDateString()===k); };
+const isEventDay = (ev, ts) => dayIndex(ev, ts) >= 0;
+const multi = ev => evDays(ev).length > 1;
+const shortDay = ts => new Date(ts).toLocaleDateString("es-ES",{day:"numeric",month:"short"}).replace(".","");
+const fmtMin = m => String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+function fmtRange(ev){ const s=new Date(ev.start), e=new Date(ev.end); if (!multi(ev)) return fmtDate(ev.start);
+  if (s.getMonth()===e.getMonth() && s.getFullYear()===e.getFullYear()) return `${s.getDate()}–${e.getDate()} de ${s.toLocaleDateString("es-ES",{month:"long"})} de ${s.getFullYear()}`;
+  return fmtDate(ev.start)+" – "+fmtDate(ev.end); }
+const ICON = {
+  up:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>',
+  dl:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v12M6 10l6 6 6-6M4 20h16"/></svg>',
+  mail:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14"/><path d="M3 6l9 7 9-7"/></svg>',
+  qr:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>',
+  scan:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><path d="M7 12h10"/></svg>',
+  plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>',
+  phone:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2" width="12" height="20"/><path d="M11 18h2"/></svg>',
+  send:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg>',
+  print:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8"/><path d="M6 14h12v7H6z"/><path d="M17 12h.01"/></svg>',
+  lock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>'
+};
+
+/* ---------- seeded fake data ---------- */
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const NOMBRES=["Lucía","María","Carmen","Laura","Marta","Ana","Paula","Elena","Sara","Cristina","Isabel","Raquel","Beatriz","Nuria","Pilar","Alba","Javier","David","Carlos","Daniel","Pablo","Alejandro","Miguel","Sergio","Jorge","Manuel","Álvaro","Fernando","Rubén","Andrés","Iñaki","Jordi","Óscar","Ignacio"];
+const APELLIDOS=["García","Martínez","López","Sánchez","Pérez","Gómez","Martín","Jiménez","Ruiz","Hernández","Díaz","Moreno","Muñoz","Álvarez","Romero","Alonso","Gutiérrez","Navarro","Torres","Domínguez","Vázquez","Ramos","Gil","Serrano","Blanco","Molina","Morales","Suárez","Ortega","Delgado","Castro","Ortiz","Rubio","Marín","Sanz","Iglesias","Medina","Garrido","Cortés","Castillo"];
+const CIUDADES=["Madrid","Barcelona","Valencia","Sevilla","Zaragoza","Málaga","Bilbao","Murcia","Valladolid","Alicante","Granada","Oviedo","Pamplona","Santander","Córdoba","Vigo"];
+const CENTROS=["Hospital Universitario","Hospital General","Centro de Salud Centro","Clínica Médica","Hospital Comarcal","Centro de Especialidades"];
+
+function makeAttendees(n, seed, especialidades){
+  const r = rng(seed), out = [], used = new Set();
+  for(let i=0;i<n;i++){
+    let nom, a1, a2, k;
+    do{ nom=NOMBRES[Math.floor(r()*NOMBRES.length)]; a1=APELLIDOS[Math.floor(r()*APELLIDOS.length)]; a2=APELLIDOS[Math.floor(r()*APELLIDOS.length)]; k=nom+a1+a2; }while(used.has(k));
+    used.add(k);
+    const city = CIUDADES[Math.floor(r()*CIUDADES.length)];
+    out.push({
+      id: "a"+seed+"_"+i,
+      nombre: nom, apellidos: a1+" "+a2,
+      email: norm(nom).replace(/\s/g,"")+"."+norm(a1)+i+"@correo-medico.example",
+      centro: CENTROS[Math.floor(r()*CENTROS.length)]+" de "+city,
+      especialidad: especialidades[Math.floor(r()*especialidades.length)],
+      provincia: city,
+      token: Math.floor(r()*1e9).toString(36).toUpperCase(),
+      qrSent: false, status: "pendiente", log: []
+    });
+  }
+  return out;
+}
+
+/* simulate attendance between start and stop (ms) */
+function simulateAttendance(ev, seed, showRate, stopAt){
+  const r = rng(seed);
+  evDays(ev).forEach((d, di) => {
+    const [ws, we] = dayWindow(ev, d); if (ws - 40*MIN > stopAt) return;
+    const e = Math.min(we, stopAt);
+    ev.attendees.forEach(a => {
+      const rate = di===0 ? showRate : (a.log.length ? 0.9 : 0.12);
+      if (r() > rate) return;
+      let tIn = ws - 35*MIN + Math.floor(r()*r()*95)*MIN;  // most arrive around the start
+      if (tIn > e - 5*MIN) return;
+      a.log.push({t:"in", ts:tIn}); a.status="dentro";
+      if (r() < 0.28){ // temporary exit
+        const tOut = tIn + (40 + Math.floor(r()*120))*MIN;
+        if (tOut < e){ a.log.push({t:"out", ts:tOut}); a.status="fuera";
+          const back = tOut + (10 + Math.floor(r()*35))*MIN;
+          if (r() < 0.8 && back < e){ a.log.push({t:"in", ts:back}); a.status="dentro"; }
+        }
+      }
+      if (r() < 0.14 && a.status==="dentro"){ // leaves early
+        const tOut = e - Math.floor(r()*80)*MIN;
+        if (tOut > a.log[a.log.length-1].ts + 20*MIN && tOut < e){ a.log.push({t:"out", ts:tOut}); a.status="fuera"; }
+      }
+      if (we <= stopAt && a.status==="dentro"){ a.log.push({t:"out", ts:we, auto:true}); a.status="fuera"; }  // end of that day
+    });
+  });
+}
+
+function seed(){
+  const now = Date.now();
+  const today = new Date(); today.setHours(0,0,0,0);
+  const at = (dayOff, h, m=0) => today.getTime() + dayOff*DAY + (h*60+m)*MIN;
+  const agencies = [
+    {id:"ag1", name:"Nexo Eventos", contacto:"Laura Prieto", email:"laura.prieto@nexoeventos.example", usuarios:3},
+    {id:"ag2", name:"Ágora Meetings", contacto:"Jordi Ferrer", email:"jordi@agorameetings.example", usuarios:2},
+    {id:"ag3", name:"Lumen Congresos", contacto:"Marta Linares", email:"m.linares@lumencongresos.example", usuarios:2}
+  ];
+  const liveStart = Math.floor((now - 2*60*MIN)/(30*MIN))*30*MIN;
+  const ev = [
+    {id:"e1", name:"Simposio de Cardiología Clínica", agencyId:"ag1", venue:"Auditorio Castellana", city:"Madrid", start:at(-15,9,30), end:at(-14,14,30),
+      attendees:makeAttendees(120,11,["Cardiología","Medicina Interna","Medicina de Familia"]), qrReady:true, closed:true},
+    {id:"e2", name:"Jornada de Actualización en Diabetes", agencyId:"ag2", venue:"Centro de Convenciones Diagonal", city:"Barcelona", start:at(-1,8,0), end:at(0,20,0),
+      attendees:makeAttendees(84,22,["Endocrinología","Medicina de Familia","Enfermería"]), qrReady:true, closed:false},
+    {id:"e3", name:"Encuentro de Urología Funcional", agencyId:"ag1", venue:"Palacio de Congresos", city:"Valencia", start:at(6,10), end:at(7,15),
+      attendees:makeAttendees(65,33,["Urología","Ginecología"]), qrReady:true, closed:false},
+    {id:"e4", name:"Curso de Dermatología Práctica", agencyId:"ag3", venue:"Hotel Giralda Centro", city:"Sevilla", start:at(13,9), end:at(13,13,30),
+      attendees:makeAttendees(48,44,["Dermatología","Medicina de Familia"]), qrReady:false, closed:false},
+    {id:"e5", name:"Reunión de Expertos en Neumología", agencyId:"ag2", venue:"Euskalduna Jauregia", city:"Bilbao", start:at(24,16), end:at(25,19),
+      attendees:[], qrReady:false, closed:false},
+    {id:"e6", name:"Foro de Atención Primaria", agencyId:"ag3", venue:"Palacio de Ferias", city:"Málaga", start:at(-31,9), end:at(-31,14),
+      attendees:makeAttendees(150,66,["Medicina de Familia","Enfermería","Pediatría"]), qrReady:true, closed:true}
+  ];
+  /* un evento en curso hoy para cada agencia, para poder probar el control de acceso cualquier día */
+  ev.push(
+    {id:"d1", name:"Sesión de Actualización en Hipertensión", agencyId:"ag1", venue:"Hotel Paseo del Prado", city:"Madrid", start:at(0,8,30), end:at(0,19,30),
+      attendees:makeAttendees(72,701,["Cardiología","Medicina de Familia","Nefrología"]), qrReady:true, closed:false},
+    {id:"d2", name:"Taller de Dermatología Pediátrica", agencyId:"ag3", venue:"Hotel Alfonso Centro", city:"Sevilla", start:at(0,9,0), end:at(1,19,0),
+      attendees:makeAttendees(56,702,["Dermatología","Pediatría"]), qrReady:true, closed:false}
+  );
+  const E = Object.fromEntries(ev.map(x=>[x.id,x]));
+  E.e1.qrAgency={at:E.e1.start-9*DAY}; E.e6.qrAgency={at:E.e6.start-10*DAY}; E.e2.qrAgency={at:E.e2.start-7*DAY}; E.e3.qrAgency={at:now-2*DAY};
+  E.e1.attendees.forEach(a=>a.qrSent=true); simulateAttendance(E.e1, 101, .76, E.e1.end); closeEvent(E.e1, true); E.e1.report={sentAt:E.e1.end+50*MIN, to:["eventos@menarini-demo.example"]};
+  E.e6.attendees.forEach(a=>a.qrSent=true); simulateAttendance(E.e6, 606, .81, E.e6.end); closeEvent(E.e6, true); E.e6.report={sentAt:E.e6.end+2*60*MIN, to:["eventos@menarini-demo.example"]};
+  E.e2.attendees.forEach(a=>a.qrSent=true); simulateAttendance(E.e2, 202, .72, now);
+  ["d1","d2"].forEach((id,i)=>{ const x=E[id]; x.qrAgency={at:x.start-5*DAY}; x.attendees.forEach(a=>a.qrSent=true); simulateAttendance(x, 303+i, .66, now); });
+  E.e3.attendees.forEach((a,i)=>a.qrSent = i < 41);
+  ev.forEach(x=>x.attendees.forEach(a=>{ a.log.filter(l=>l.t==="in").forEach(l=>{ const k=dayKey(l.ts); a.val=a.val||{}; if(!a.val[k]) a.val[k]={sentAt:l.ts-3*MIN, validatedAt:l.ts-40000}; }); }));
+  return {agencies, events:ev, v:8, day:new Date().toDateString()};
+}
+
+/* ---------- state ---------- */
+const KEY = "mnr-acceso-demo-v8";
+let DB, S = {user:null, view:"events", eventId:null, tab:null, filter:{agency:"all", status:"all", q:""}, host:{step:"idle"}};
+function load(){ try{ const raw = localStorage.getItem(KEY); if(raw){ DB = JSON.parse(raw); if(DB.v===8 && DB.day===new Date().toDateString()) return; } }catch(e){} DB = seed(); }
+function persist(){ try{ localStorage.setItem(KEY, JSON.stringify(DB)); }catch(e){} }
+function resetDemo(){ try{ localStorage.removeItem(KEY);}catch(e){} DB = seed(); persist(); toast("Datos de demostración restablecidos"); render(); }
+
+const agency = id => DB.agencies.find(a=>a.id===id);
+const event = id => DB.events.find(e=>e.id===id);
+const isAdmin = () => S.user && S.user.role==="admin";
+const visibleEvents = () => DB.events.filter(e => isAdmin() || e.agencyId===S.user.agencyId).sort((a,b)=>a.start-b.start);
+
+function status(ev){
+  const now = Date.now();
+  if (ev.closed) return {k:"cerrado", l:"Cerrado", c:"p-cerrado"};
+  if (now >= ev.start - 60*MIN && now <= ev.end){ const di=dayIndex(ev), nd=evDays(ev).length; return {k:"live", l: nd>1 && di>=0 ? `En curso · día ${di+1} de ${nd}` : "En curso", c:"p-live"}; }
+  if (now > ev.end) return {k:"cierre", l:"Pendiente de cierre", c:"p-cierre"};
+  if (!ev.attendees.length) return {k:"borrador", l:"Sin asistentes", c:"p-borrador"};
+  return {k:"prep", l:"En preparación", c:"p-prep"};
+}
+
+/* ---------- attendance logic ---------- */
+function staySpans(a, endTs){
+  const spans=[]; let open=null;
+  a.log.forEach(l=>{ if(l.t==="in"){ if(open===null) open=l.ts; } else if(open!==null){ spans.push([open,l.ts]); open=null; } });
+  if(open!==null) spans.push([open, Math.max(open,endTs)]);
+  return spans;
+}
+function normalizeDays(){
+  const today = new Date().toDateString();
+  DB.events.forEach(ev=>{ if (ev.closed) return; ev.attendees.forEach(a=>{
+    if (a.status!=="dentro") return; const last=a.log[a.log.length-1]; if(!last || new Date(last.ts).toDateString()===today) return;
+    const d=new Date(last.ts); d.setHours(0,0,0,0); a.log.push({t:"out", ts:Math.max(last.ts, d.getTime()+tod(ev.end)*MIN), auto:true}); a.status="fuera"; }); });
+}
+function closeEvent(ev, silent){
+  const end = Math.min(Date.now(), ev.end);
+  ev.attendees.forEach(a => { if(a.status==="dentro"){ a.log.push({t:"out", ts:Math.max(end, a.log[a.log.length-1].ts), auto:true}); a.status="fuera"; } });
+  ev.closed = true; ev.closedAt = end;
+}
+function metrics(ev){
+  const endTs = ev.closed ? ev.closedAt : Math.min(Date.now(), ev.end);
+  const N = ev.attendees.length, days = evDays(ev), keys = days.map(d=>new Date(d).toDateString()), todayK = new Date().toDateString();
+  const perDay = days.map(d=>({d, came:0}));
+  let came=0, inside=0, out=0, temp=0, totalStay=0, personDays=0, cameToday=0;
+  ev.attendees.forEach(a=>{
+    const inDays = new Set(a.log.filter(l=>l.t==="in").map(l=>new Date(l.ts).toDateString()));
+    if(inDays.size) came++;
+    keys.forEach((k,i)=>{ if(inDays.has(k)) perDay[i].came++; });
+    personDays += inDays.size; if (inDays.has(todayK)) cameToday++;
+    if(a.status==="dentro") inside++;
+    if(a.status==="fuera") out++;
+    const ins = a.log.filter(l=>l.t==="in").length; temp += Math.max(0, ins-inDays.size);
+    totalStay += staySpans(a,endTs).reduce((s,[x,y])=>s+(y-x),0);
+  });
+  return {N, came, inside, out, temp, noShow:N-came, pct: N? Math.round(came/N*100):0, avgStay: personDays? totalStay/personDays : 0, sent: ev.attendees.filter(a=>a.qrSent).length, endTs,
+    perDay, cameToday, multi: days.length>1, dayIdx: keys.indexOf(todayK)};
+}
+const qrPayload = (ev,a) => `MNR|${ev.id}|${a.id}|${a.token}`;
+
+function registerScan(ev, a, mode){
+  const now = Date.now(), name = a.nombre+" "+a.apellidos;
+  if (ev.closed) return {kind:"err", h:"Evento cerrado", n:name, d:"Este evento ya está cerrado y no admite registros."};
+  if (S.view==="host"){ const v = valOf(a); if (!v || !v.validatedAt) return {kind:"warn", h:"Falta la validación", n:name, d:"El médico tiene que validar su email antes de registrar la entrada."}; }
+  if (mode==="in"){
+    if (a.status==="dentro"){ const last=[...a.log].reverse().find(l=>l.t==="in"); return {kind:"warn", h:"Ya está dentro", n:name, d:"Entrada registrada a las "+fmtTime(last.ts)+"."}; }
+    const re = a.status==="fuera" && a.log.some(l=>l.t==="in" && dayKey(l.ts)===dayKey());
+    a.log.push({t:"in", ts:now}); a.status="dentro"; persist();
+    return {kind:"ok", h: re ? "Reentrada registrada" : "Entrada registrada", n:name, d:a.especialidad+" · "+a.centro};
+  } else {
+    if (a.status!=="dentro") return {kind:"warn", h: a.status==="pendiente" ? "Aún no ha entrado" : "Ya había salido", n:name, d:"No hay una entrada abierta para registrar la salida."};
+    a.log.push({t:"out", ts:now}); a.status="fuera"; persist();
+    return {kind:"ok", h:"Salida registrada", n:name, d:"Si vuelve, escanea su QR en modo Entrada."};
+  }
+}
+function handlePayload(ev, text, mode){
+  const p = String(text||"").split("|");
+  if (p[0]!=="MNR") return {kind:"err", h:"QR no reconocido", n:"", d:"El código no pertenece a esta plataforma."};
+  const evQ = event(p[1]);
+  if (p[1]!==ev.id){ return {kind:"err", h:"QR de otro evento", n:"", d: evQ ? "Pertenece a: "+evQ.name+"." : "El evento del código no existe."}; }
+  const a = ev.attendees.find(x=>x.id===p[2]);
+  if (!a || a.token!==p[3]) return {kind:"err", h:"QR no válido", n:"", d:"El asistente no figura en el listado de este evento."};
+  return registerScan(ev, a, mode);
+}
+
+/* ---------- QR rendering ---------- */
+function qrSvg(text){ const q = qrcode(0,"M"); q.addData(text); q.make(); return q.createSvgTag({cellSize:4, margin:2, scalable:true}); }
+/* credential: black panel like the login hero, white band with name and QR */
+const LOGO = "data:image/jpeg;base64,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";
+const logoImg = new Image(); logoImg.src = LOGO;
+async function credentialCanvas(ev, a){
+  try{ await Promise.all(["500 72px Rajdhani","600 30px Rajdhani","700 60px Rajdhani","400 32px 'Source Sans 3'","600 32px 'Source Sans 3'"].map(f=>document.fonts.load(f))); }catch(e){}
+  const W=1000, H=1500, P=80, BAND=560;
+  const c=document.createElement("canvas"); c.width=W; c.height=H; const x=c.getContext("2d");
+  const RED="#E8303D", INK="#212529", DARK="#121314", MUTED="#686C73";
+  const D="Rajdhani, 'Arial Narrow', sans-serif", T="'Source Sans 3', 'Source Sans Pro', Arial, sans-serif";
+  const wrap=(text, maxW, maxLines)=>{ const words=String(text).split(/\s+/), lines=[]; let cur="";
+    for(const w of words){ const t=cur?cur+" "+w:w; if(x.measureText(t).width>maxW && cur){ lines.push(cur); cur=w; } else cur=t; }
+    if(cur) lines.push(cur);
+    if(lines.length>maxLines){ lines.length=maxLines; let l=lines[maxLines-1]; while(x.measureText(l+"…").width>maxW && l.length) l=l.slice(0,-1); lines[maxLines-1]=l+"…"; }
+    return lines; };
+  // dark panel
+  x.fillStyle=DARK; x.fillRect(0,0,W,H-BAND);
+  // red diamond outline, as on the login hero
+  x.save(); x.beginPath(); x.rect(0,0,W,H-BAND); x.clip();
+  x.translate(W-10, 20); x.rotate(Math.PI/4); x.strokeStyle=RED; x.lineWidth=58; x.strokeRect(-210,-210,420,420); x.restore();
+  // brand
+  try{ if(!logoImg.complete) await logoImg.decode(); }catch(e){}
+  x.drawImage(logoImg,P,62,104,104);
+  x.fillStyle="rgba(255,255,255,.75)"; x.font=`500 30px ${D}`; x.fillText("Control de asistencia",P+128,125);
+  // eyebrow + event name
+  x.fillStyle=RED; x.font=`700 26px ${D}`; x.letterSpacing="4px"; x.fillText("CREDENCIAL DE ACCESO",P,320); x.letterSpacing="0px";
+  x.font=`500 76px ${D}`; const nl=wrap(ev.name, W-2*P-40, 3); let y=400;
+  x.fillStyle="#fff"; nl.forEach((l,i)=>{ x.fillText(l,P,y); if(i===nl.length-1){ x.fillStyle=RED; x.fillText(".",P+x.measureText(l).width,y); x.fillStyle="#fff"; } y+=78; });
+  // details
+  const d=new Date(ev.start), dayName=d.toLocaleDateString("es-ES",{weekday:"long"});
+  const nd = evDays(ev), sameMonth = nd.length===2 && new Date(nd[0]).getMonth()===new Date(nd[1]).getMonth();
+  const fecha = nd.length>1 ? (sameMonth ? `${new Date(nd[0]).getDate()} y ${fmtDate(nd[1])}` : fmtRange(ev)) : dayName.charAt(0).toUpperCase()+dayName.slice(1)+", "+fmtDate(ev.start);
+  const rows=[[nd.length>1?"FECHAS":"FECHA", fecha],["HORARIO", fmtTime(ev.start)+" – "+fmtTime(ev.end)+" h"+(nd.length>1?" · cada día":"")],["LUGAR", ev.venue+", "+ev.city]];
+  y=Math.max(y+30, 640);
+  rows.forEach(([k,v])=>{ x.fillStyle=RED; x.font=`700 22px ${D}`; x.letterSpacing="3px"; x.fillText(k,P,y); x.letterSpacing="0px";
+    x.fillStyle="#fff"; x.font=`400 34px ${T}`; const vl=wrap(v, W-2*P, 1); x.fillText(vl[0],P,y+44); y+=104; });
+  // white band
+  const top=H-BAND; x.fillStyle="#fff"; x.fillRect(0,top,W,BAND);
+  const Q=400, qx=W-P-Q+10, qy=top+60;
+  const q=qrcode(0,"M"); q.addData(qrPayload(ev,a)); q.make(); const n=q.getModuleCount(), cs=Q/(n+2);
+  x.fillStyle="#000"; for(let r=0;r<n;r++)for(let k=0;k<n;k++) if(q.isDark(r,k)) x.fillRect(Math.floor(qx+(k+1)*cs), Math.floor(qy+(r+1)*cs), Math.ceil(cs), Math.ceil(cs));
+  const tw=qx-P-30;
+  x.fillStyle=RED; x.font=`700 24px ${D}`; x.letterSpacing="3px"; x.fillText("ASISTENTE",P,top+100); x.letterSpacing="0px";
+  x.fillStyle=INK; x.font=`700 60px ${D}`; y=top+168; wrap(a.nombre, tw, 1).concat(wrap(a.apellidos, tw, 2)).forEach(l=>{ x.fillText(l,P,y); y+=62; });
+  x.fillStyle=MUTED; x.font=`400 26px ${T}`; wrap(a.especialidad, tw, 1).forEach(l=>{ x.fillText(l,P,y+14); }); 
+  x.font=`600 22px ${T}`; x.fillStyle=MUTED; x.fillText("Código "+a.token, P, top+BAND-118);
+  x.font=`400 22px ${T}`; x.fillText("Personal e intransferible.", P, top+BAND-86);
+  x.fillText("Enséñala en la entrada y en cada salida.", P, top+BAND-58);
+  x.fillStyle=RED; x.fillRect(0,H-18,W,18);
+  return c;
+}
+async function qrCardBlob(ev, a){ const c = await credentialCanvas(ev,a); return new Promise(res=>c.toBlob(res,"image/png")); }
+
+/* ---------- informe PDF ---------- */
+async function reportPDF(ev){
+  const { jsPDF } = window.jspdf; const doc = new jsPDF({unit:"mm", format:"a4"});
+  const W=210, H=297, M=16, CW=W-2*M;
+  const RED=[229,61,78], DARK=[18,19,20], INK=[33,37,41], MUT=[104,108,115], LINE=[225,226,229], SOFT=[246,246,247], OK=[28,138,87];
+  const m = metrics(ev);
+  const rows = reportRows(ev).sort((x,y)=> (y.came-x.came) || (x.firstIn||0)-(y.firstIn||0));
+  const fit = (t, w) => { t=String(t??""); if (doc.getTextWidth(t)<=w) return t; while(t.length && doc.getTextWidth(t+"…")>w) t=t.slice(0,-1); return t+"…"; };
+  const ag = agency(ev.agencyId).name;
+  // cover band
+  doc.setFont("helvetica","bold"); doc.setFontSize(21);
+  const tl = doc.splitTextToSize(ev.name, CW-26).slice(0,2);
+  const bandH = 62 + (tl.length-1)*8.5;
+  doc.setFillColor(...DARK); doc.rect(0,0,W,bandH,"F");
+  doc.setFillColor(...RED); doc.triangle(W-38,0,W,0,W,38,"F");
+  doc.addImage(LOGO,"JPEG",M,12,15,15);
+  doc.setFont("helvetica","normal"); doc.setFontSize(10); doc.setTextColor(200,200,202); doc.text("Control de asistencia", M+20, 21.5);
+  doc.setFont("helvetica","bold"); doc.setFontSize(8); doc.setTextColor(...RED); doc.text("INFORME DE ASISTENCIA", M, 39, {charSpace:.5});
+  doc.setFontSize(21); doc.setTextColor(255,255,255); doc.text(tl, M, 48);
+  doc.setFont("helvetica","normal"); doc.setFontSize(9.5); doc.setTextColor(200,200,202);
+  doc.text(`${fmtRange(ev)}  ·  ${fmtTime(ev.start)}–${fmtTime(ev.end)} h${multi(ev)?" cada día":""}  ·  ${ev.venue}, ${ev.city}  ·  Agencia: ${ag}`, M, bandH-8);
+  // KPI tiles
+  let y = bandH + 10;
+  const kpis = [[`${m.came}`, `de ${m.N} inscritos`, "Asistentes"], [`${m.pct}%`, "", "Tasa de asistencia"], [fmtDur(m.avgStay), "", "Permanencia media / día"], [`${m.temp}`, "", "Salidas temporales"]];
+  const kw = (CW-9)/4;
+  kpis.forEach(([v,sub,l],i)=>{ const x=M+i*(kw+3);
+    doc.setFillColor(...SOFT); doc.rect(x,y,kw,26,"F"); doc.setFillColor(...RED); doc.rect(x,y,kw,1.2,"F");
+    doc.setFont("helvetica","bold"); doc.setFontSize(18); doc.setTextColor(...INK); doc.text(v, x+4, y+13);
+    if(sub){ doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor(...MUT); doc.text(sub, x+4+doc.getTextWidth(v)*0+0, y+18.5); }
+    doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor(...MUT); doc.text(l, x+4, y+23); });
+  y += 36;
+  // chart (left) + summary (right)
+  const chW = 112, sx = M+chW+8, sw = CW-chW-8;
+  doc.setFont("helvetica","bold"); doc.setFontSize(11); doc.setTextColor(...INK); doc.text("Llegadas por franja de 30 minutos", M, y);
+  doc.text("Cifras clave", sx, y);
+  const cy = y+6, ch = 52, days = evDays(ev), multiD = days.length>1;
+  const A = arrivalSeries(ev);
+  if (A){
+    const {n, series, top, m0, bin} = A, k = series.length, L=8, leg = k>1?6:0, base=cy+ch-7-leg, ph=ch-12-leg, bw=(chW-L)/n, COLS=[RED,DARK,MUT];
+    doc.setFont("helvetica","normal"); doc.setFontSize(6.5);
+    for(let i=0;i<=4;i++){ const yy=base-ph*i/4; doc.setDrawColor(...LINE); doc.setLineWidth(.2); doc.line(M+L,yy,M+chW,yy); doc.setTextColor(...MUT); doc.text(String(Math.round(top*i/4)), M+L-2, yy+1, {align:"right"}); }
+    for(let i=0;i<n;i++){ const x0=M+L+i*bw+bw*.12, gw=bw*.76, w=gw/k;
+      series.forEach((sr,j)=>{ const c=sr.counts[i], h=ph*c/top, x=x0+j*w; doc.setFillColor(...COLS[j%3]); doc.rect(x, base-h, w*.92, h, "F");
+        if(c && (k===1 || w>4.5)){ doc.setTextColor(...INK); doc.setFont("helvetica","bold"); doc.text(String(c), x+w*.46, base-h-1.2, {align:"center"}); doc.setFont("helvetica","normal"); } });
+      if(n<=12 || i%2===0){ doc.setTextColor(...MUT); doc.text(fmtMin(m0+i*bin), x0+gw/2, base+4, {align:"center"}); } }
+    if (k>1){ let lx=M+L; series.forEach((sr,j)=>{ doc.setFillColor(...COLS[j%3]); doc.rect(lx, cy+ch-4.5, 3, 3, "F"); doc.setTextColor(...MUT); const t=`Día ${j+1} · ${shortDay(sr.d)}`; doc.text(t, lx+4.5, cy+ch-2.1); lx += doc.getTextWidth(t)+11; }); }
+  }
+  const nVal = multiD ? rows.reduce((s,r)=>s+r.days.filter(x=>x.val&&x.val.validatedAt).length,0) : rows.filter(r=>r.val&&r.val.validatedAt).length;
+  const dayRows = multiD ? m.perDay.map((p,i)=>[`Día ${i+1} (${shortDay(p.d)})`, `${p.came} · ${m.N?Math.round(p.came/m.N*100):0}%`]) : [];
+  const sum = [["Inscritos", String(m.N)], ...dayRows, ["Emails validados", multiD?`${nVal} validaciones`:`${nVal} de ${m.came}`], ["No asistieron", `${m.noShow} (${100-m.pct}%)`], ["Horario previsto", `${fmtTime(ev.start)}–${fmtTime(ev.end)}${multiD?" (cada día)":""}`], ["Cierre del registro", fmtTime(ev.closedAt)], ["Agencia", ag], ["Informe", ev.report ? "Enviado el "+new Date(ev.report.sentAt).toLocaleDateString("es-ES") : "Pendiente de envío"]];
+  let yy = cy+2;
+  sum.forEach(([k,v])=>{ doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor(...MUT); doc.text(k, sx, yy+3);
+    doc.setFont("helvetica","bold"); doc.setTextColor(...INK); doc.text(fit(v, sw*0.58), sx+sw, yy+3, {align:"right"});
+    doc.setDrawColor(...LINE); doc.setLineWidth(.2); doc.line(sx, yy+6, sx+sw, yy+6); yy+=8.4; });
+  y = Math.max(cy + ch, yy) + 8;
+  // table
+  const cols = multiD ? [["Asistente",48],["Especialidad",28],["Estado",16], ...days.map((d,i)=>["Día "+(i+1)+" · "+shortDay(d), 48/days.length, "r"]), ["Permanencia",20,"r"],["Sal. temp.",18,"r"]]
+    : [["Asistente",52],["Especialidad",32],["Estado",18],["Entrada",15,"r"],["Salida",15,"r"],["Permanencia",24,"r"],["Sal. temp.",22,"r"]];
+  const head = () => {
+    doc.setFillColor(...DARK); doc.rect(M,y,CW,8,"F"); doc.setFont("helvetica","bold"); doc.setFontSize(6.8); doc.setTextColor(255,255,255);
+    let x=M+3; cols.forEach(([t,w,al])=>{ doc.text(t.toUpperCase(), al?x+w-3:x, y+5.3, {align:al?"right":"left"}); x+=w; }); y+=8; };
+  const pageHeader = () => { doc.setFillColor(...DARK); doc.rect(0,0,W,16,"F"); doc.addImage(LOGO,"JPEG",M,3,10,10);
+    doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.setTextColor(255,255,255); doc.text(fit(ev.name, CW-60), M+14, 9.7);
+    doc.setFont("helvetica","normal"); doc.setTextColor(200,200,202); doc.text("Informe de asistencia", W-M, 9.7, {align:"right"}); y=26; };
+  doc.setFont("helvetica","bold"); doc.setFontSize(11); doc.setTextColor(...INK); doc.text(`Detalle por asistente (${rows.length})`, M, y); y+=4;
+  head();
+  rows.forEach((r,i)=>{
+    if (y+9 > H-16){ doc.addPage(); pageHeader(); head(); }
+    if (i%2){ doc.setFillColor(...SOFT); doc.rect(M,y,CW,9,"F"); }
+    let x=M+3;
+    doc.setFont("helvetica","bold"); doc.setFontSize(8); doc.setTextColor(...INK); doc.text(fit(r.a.nombre+" "+r.a.apellidos, cols[0][1]-5), x, y+4);
+    doc.setFont("helvetica","normal"); doc.setFontSize(6.5); doc.setTextColor(...MUT); doc.text(fit(r.a.centro, cols[0][1]-5), x, y+7.4); x+=cols[0][1];
+    doc.setFontSize(8); doc.setTextColor(...INK); doc.text(fit(r.a.especialidad, cols[1][1]-4), x, y+5.6); x+=cols[1][1];
+    doc.setFont("helvetica","bold"); doc.setTextColor(...(r.came?OK:MUT)); doc.text(r.came?"Asistió":"No asistió", x, y+5.6); x+=cols[2][1];
+    doc.setFont("helvetica","normal"); doc.setTextColor(...INK);
+    if (multiD) doc.setFontSize(days.length>2?6.5:7.5);
+    (multiD ? [...r.days.map(x=>x.in?fmtTime(x.in)+"–"+(x.out?fmtTime(x.out):""):"—"), r.came?fmtDur(r.stay):"—", r.came?String(r.temp):"—"]
+      : [r.firstIn?fmtTime(r.firstIn):"—", r.lastOut?fmtTime(r.lastOut):"—", r.came?fmtDur(r.stay):"—", r.came?String(r.temp):"—"]).forEach((v,k)=>{ const w=cols[3+k][1]; doc.text(v, x+w-3, y+5.6, {align:"right"}); x+=w; });
+    y+=9;
+  });
+  // footer on every page
+  const pages = doc.getNumberOfPages(), stamp = new Date().toLocaleString("es-ES",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
+  for(let p=1;p<=pages;p++){ doc.setPage(p); doc.setDrawColor(...LINE); doc.setLineWidth(.3); doc.line(M,H-12,W-M,H-12);
+    doc.setFont("helvetica","normal"); doc.setFontSize(7.5); doc.setTextColor(...MUT);
+    doc.text(`Generado el ${stamp} · Menarini España · Control de asistencia`, M, H-7.5);
+    doc.text(`Página ${p} de ${pages}`, W-M, H-7.5, {align:"right"});
+    doc.setFillColor(...RED); doc.rect(0,H-3,W,3,"F"); }
+  return doc.output("blob");
+}
+
+/* ---------- downloads ---------- */
+let dlP = null;
+async function saveFile(filename, data){
+  try{ if(!dlP) dlP = window.claude?.use ? window.claude.use("downloads") : Promise.resolve(null); }catch(e){ dlP = Promise.resolve(null); }
+  const d = await dlP;
+  if(!d){ // outside Claude: ordinary browser download
+    try{ const blob = data instanceof Blob ? data : new Blob([data]); const u = URL.createObjectURL(blob); const a = document.createElement("a"); a.href=u; a.download=filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u), 3000); return true; }
+    catch(e){ toast("No se pudo preparar la descarga."); return false; } }
+  try{ await d.save({filename, data}); return true; }
+  catch(e){ if(e && e.code==="declined") return false; toast(e && e.code==="rate_limited" ? "Ya hay una descarga pendiente de confirmar." : "No se pudo preparar la descarga."); return false; }
+}
+function xlsxBlob(rows, sheet){ const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), sheet); return new Blob([XLSX.write(wb,{bookType:"xlsx",type:"array"})]); }
+const slug = s => norm(s).replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+
+/* ---------- UI primitives ---------- */
+let toastT;
+function toast(msg){ clearTimeout(toastT); let t=$(".toast"); if(!t){ t=document.createElement("div"); t.className="toast"; t.setAttribute("role","status"); document.body.appendChild(t);} t.textContent=msg; t.hidden=false; toastT=setTimeout(()=>t.hidden=true, 3400); }
+function modal(html, onMount){
+  $("#layer").innerHTML = `<div class="scrim" data-close><div class="modal" role="dialog" aria-modal="true">${html}</div></div>`;
+  $("#layer .scrim").addEventListener("click", e=>{ if(e.target.hasAttribute("data-close")||e.target.closest("[data-x]")) closeModal(); });
+  onMount && onMount($("#layer .modal"));
+  const f = $("#layer .modal input, #layer .modal button"); f && f.focus();
+}
+function closeModal(){ $("#layer").innerHTML=""; }
+document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeModal(); });
+
+/* ---------- modo demo: info markers ---------- */
+let DEMO = false; try{ DEMO = localStorage.getItem("mnr-demo-mode")==="1"; }catch(e){}
+const TIPS = {
+  "login":["Acceso por perfiles","Cada persona entra con su usuario y, según su perfil (Menarini, agencia o control de acceso), solo ve lo que necesita. En la demo se elige el perfil en el desplegable."],
+  "events-admin":["Todos los eventos","Menarini ve todos los eventos, sea cual sea la agencia que los organice, con su estado y su avance."],
+  "events-agency":["Eventos de la agencia","La agencia solo ve los eventos que Menarini le ha asignado, y solo para preparar las credenciales."],
+  "new-event":["Crear un evento","Menarini da de alta el evento (fecha, horario y sede) y lo asigna a una agencia, que lo ve al momento en su panel."],
+  "scope":["Datos separados por agencia","Cada agencia solo accede a sus eventos. No ve los de otras agencias ni los datos de asistencia."],
+  "stats":["Resumen general","Eventos en curso, próximos, asistentes cargados y asistencia media de los eventos cerrados, de un vistazo."],
+  "filters":["Buscar y filtrar","Busca por nombre o ciudad y filtra por agencia o por estado del evento."],
+  "evrow":["Estado de cada evento","Cada fila muestra el avance: inscritos y QR antes del evento, y asistencia durante y después. La etiqueta indica en qué fase está."],
+  "host-btn":["Control de acceso","Abre la pantalla de escaneo para registrar entradas y salidas con el móvil o el iPad."],
+  "phases":["Tres fases","Preparación, ejecución y post evento: el mismo flujo para todos los eventos y todas las agencias."],
+  "upload":["Carga del Excel","Se sube el mismo Excel con el que ya se trabaja. La plataforma reconoce las columnas, avisa de las filas con errores y evita duplicados."],
+  "gen-qr":["QR nominales","Genera un QR único por participante. Identifica a la persona y al evento, y no sirve para ningún otro evento."],
+  "send-qr":["Envío a la agencia","Con un clic las credenciales quedan disponibles para que la agencia las descargue, y la agencia recibe un aviso."],
+  "zip-admin":["Credenciales en bloque","Descarga un .zip con la credencial de cada participante, lista para imprimir o enviar."],
+  "zip-agency":["Todas las credenciales","Un .zip con la credencial de cada participante: evento, fecha, lugar, nombre y QR. Lista para imprimir o enviar."],
+  "checklist":["Checklist de preparación","Muestra qué falta antes del evento: Excel cargado, QR generados y credenciales enviadas a la agencia."],
+  "cred-panel":["Credenciales","La agencia descarga las credenciales y las hace llegar a cada participante, impresas o por email."],
+  "qr-col":["QR de cada participante","Toca un QR para verlo en grande. Es el código que se escanea en la puerta."],
+  "cred-col":["Credencial individual","Abre la credencial de esa persona para verla y descargarla por separado, por ejemplo si hay que reimprimirla."],
+  "live":["Asistencia en tiempo real","Quién está dentro ahora, cuántos han entrado, cuántos han salido y cuántos faltan por llegar. Se actualiza con cada escaneo."],
+  "feed":["Actividad reciente","Cada entrada y salida registrada en la puerta, con su hora."],
+  "close-ev":["Cerrar el evento","Al cerrarlo, a quien siga dentro se le registra la salida a la hora de cierre y el informe se genera automáticamente."],
+  "dl-report":["Informe en Excel","Descarga el detalle por asistente: entrada, salida, permanencia y salidas temporales."],
+  "pdf-report":["Informe en PDF","Genera el informe listo para imprimir o compartir: indicadores, gráfico de llegadas y detalle por asistente, con la imagen de Menarini."],
+  "send-report":["Envío del informe","Envía el informe a Menarini. Todas las agencias lo entregan con el mismo formato."],
+  "rstats":["Indicadores del evento","Asistentes frente a inscritos, tasa de asistencia, permanencia media y salidas temporales."],
+  "chart":["Llegadas por franja","Cuántas personas llegaron en cada media hora. Ayuda a dimensionar el personal de acceso en próximos eventos."],
+  "summary":["Cifras clave","Inscritos que no asistieron, horario real de cierre y agencia responsable."],
+  "detail":["Detalle por asistente","Hora de entrada y de salida, permanencia y salidas temporales de cada persona."],
+  "agencies":["Agencias","Menarini gestiona las agencias con las que trabaja y ve su actividad y su asistencia media."],
+  "new-agency":["Alta de agencia","Añade una agencia nueva. Después se le asignan eventos y se invita a sus usuarios."],
+  "reports":["Informes","Todos los informes de los eventos cerrados, con el mismo formato, en un solo sitio."],
+  "pick":["Elegir evento","El personal de acceso solo ve los eventos de su agencia que se celebran hoy y tienen los QR listos."],
+  "selev":["Evento activo","Es el evento que se está controlando. Si se escanea un QR de otro evento, aparece un aviso en rojo."],
+  "scan":["Escanear QR","Abre la cámara del móvil o del iPad y lee el QR de la credencial. No hace falta instalar nada."],
+  "pending":["Validación por email","La primera vez del día que se escanea el QR, el médico recibe un email para validar su asistencia. Hasta que no lo valida no se puede registrar la entrada. El resto del día ya aparece como validado."],
+  "choice":["Entrada o salida","Se marca si la persona entra o sale. La opción lógica aparece destacada según su estado."],
+  "result":["Confirmación","Verde si se ha registrado, naranja si hay algo que revisar (por ejemplo, que ya estaba dentro) y rojo si el QR no es válido."],
+  "sim":["Botones de demo","Solo para la demostración: simulan un escaneo sin necesidad de cámara."]
+};
+const T = (k, cls="") => DEMO && TIPS[k] ? `<button type="button" class="tip ${cls}" data-tip="${k}" aria-label="Qué es: ${esc(TIPS[k][0])}" aria-expanded="false">i</button>` : "";
+const demoToggle = (light) => `<button type="button" class="demotgl ${light?"light":""}" data-act="demo" role="switch" aria-checked="${DEMO}"><span class="sw"></span><span class="lbl">Modo demo</span></button>`;
+function hideTip(){ const p=document.querySelector(".pop"); if(p) p.remove(); document.querySelectorAll('.tip[aria-expanded="true"]').forEach(b=>b.setAttribute("aria-expanded","false")); }
+function showTip(btn){
+  const open = btn.getAttribute("aria-expanded")==="true"; hideTip(); if(open) return;
+  const [t,d] = TIPS[btn.dataset.tip]; const p = document.createElement("div"); p.className="pop"; p.setAttribute("role","dialog");
+  p.innerHTML = `<b>${esc(t)}</b><p>${esc(d)}</p>`; document.body.appendChild(p);
+  const r = btn.getBoundingClientRect(), pw = Math.min(300, innerWidth-24); p.style.width = pw+"px";
+  const left = Math.min(Math.max(12, r.left+r.width/2-pw/2), innerWidth-pw-12); let top = r.bottom+10;
+  if (top+p.offsetHeight > innerHeight-12) top = Math.max(12, r.top-p.offsetHeight-10);
+  p.style.left = left+"px"; p.style.top = top+"px"; btn.setAttribute("aria-expanded","true");
+}
+document.addEventListener("click", e=>{
+  const tip = e.target.closest(".tip[data-tip]");
+  if (tip){ e.preventDefault(); e.stopPropagation(); showTip(tip); return; }
+  const tg = e.target.closest('[data-act="demo"]');
+  if (tg){ e.preventDefault(); DEMO=!DEMO; try{ localStorage.setItem("mnr-demo-mode", DEMO?"1":"0"); }catch(err){} toast(DEMO?"Modo demo activado: pulsa los iconos i para ver qué hace cada parte.":"Modo demo desactivado"); render(); return; }
+  if (!e.target.closest(".pop")) hideTip();
+}, true);
+document.addEventListener("keydown", e=>{ if(e.key==="Escape") hideTip(); });
+addEventListener("scroll", hideTip, {passive:true}); addEventListener("resize", hideTip);
+
+/* ---------- views ---------- */
+function render(){
+  hideTip();
+  if (DB) normalizeDays();
+  const app = $("#app");
+  if (!S.user){ app.innerHTML = viewLogin(); bindLogin(); return; }
+  if (S.view==="host"){ app.innerHTML = viewHost(); bindHost(); return; }
+  if (S.user.role==="validator"){ S.view="host"; app.innerHTML = viewHost(); bindHost(); return; }
+  const nav = isAdmin()
+    ? [["events","Eventos"],["agencies","Agencias"],["reports","Informes"]]
+    : [["events","Mis eventos"]];
+  const ag = S.user.agencyId ? agency(S.user.agencyId) : null;
+  let body = "";
+  if (S.view==="event") body = viewEvent();
+  else if (S.view==="agencies") body = viewAgencies();
+  else if (S.view==="reports") body = viewReports();
+  else body = viewEvents();
+  app.innerHTML = `
+  <header class="bar"><div class="wrap">
+    <div class="brand"><img class="logo" src="${LOGO}" alt="Menarini"><span>Control de asistencia</span></div>
+    <nav class="nav" aria-label="Secciones">${nav.map(([k,l])=>`<button data-nav="${k}" ${ (S.view===k || (S.view==="event"&&k==="events")) ? 'aria-current="page"':''}>${l}</button>`).join("")}</nav>
+    <div class="who"><span class="role ${isAdmin()?'':'ag'}">${isAdmin()?"Admin":"Agencia"}</span><span>${esc(isAdmin()?"Menarini España":ag.name)}</span>${demoToggle()}<button data-act="logout">Cerrar sesión</button></div>
+  </div></header>
+  <main><div class="wrap">${body}</div></main>`;
+  app.querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>{ S.view=b.dataset.nav; S.eventId=null; render(); scrollTo(0,0); });
+  app.querySelector('[data-act="logout"]').onclick=()=>{ S.user=null; S.view="events"; render(); };
+  bindView();
+}
+
+/* login */
+function viewLogin(){
+  const totalEv = DB.events.length, totalAs = DB.events.reduce((s,e)=>s+e.attendees.length,0);
+  return `<div class="login">
+    <section class="hero">
+      <div class="brand"><img class="logo" src="${LOGO}" alt="Menarini"><span>Control de asistencia</span></div>
+      <div>
+        <h1>Una sola herramienta para <b>todos los eventos</b>.</h1>
+        <p style="margin-top:16px">Carga de asistentes, QR nominales, registro de entradas y salidas, e informes de asistencia iguales para todas las agencias.</p>
+      </div>
+      <div class="figs"><div><b class="num">${totalEv}</b><span>eventos en la demo</span></div><div><b class="num">${totalAs}</b><span>asistentes de ejemplo</span></div><div><b>3</b><span>agencias</span></div></div>
+    </section>
+    <section class="pick">
+      <form id="login" class="loginform" novalidate>
+        <div><div class="eyebrow">Acceso</div><h2>Iniciar sesión${T("login")}</h2><p class="muted" style="margin:6px 0 0">Entra con el usuario que te ha dado Menarini o tu agencia.</p></div>
+        <div class="field"><label for="lg-e">Email</label><input id="lg-e" type="email" autocomplete="off" placeholder="nombre@empresa.com"></div>
+        <div class="field"><label for="lg-p">Contraseña</label><input id="lg-p" type="password" autocomplete="off"></div>
+        <div class="lg-err" id="lg-err" role="alert" hidden></div>
+        <button class="btn primary" type="submit" style="width:100%;min-height:48px;font-size:17px">Entrar</button>
+        <div class="demo-box">
+          <div class="row" style="justify-content:space-between"><span class="demo-chip">Demo</span>${demoToggle(true)}<button type="button" class="linkbtn" data-act="reset">Restablecer datos</button></div>
+          <label for="lg-demo" class="muted" style="font-size:14px">Elige un perfil para rellenar el acceso</label>
+          <select id="lg-demo"><option value="">Selecciona un perfil…</option>${demoUsers().map((u,i)=>`<option value="${i}">${esc(u.label)}</option>`).join("")}</select>
+          <p class="muted" style="font-size:13px;margin:0">Prototipo con datos ficticios: la contraseña no se comprueba.</p>
+        </div>
+      </form>
+    </section>
+  </div>`;
+}
+function demoUsers(){
+  return [{label:"Menarini · Administración", email:"admin@menarini-demo.example", user:{role:"admin"}},
+    ...DB.agencies.map(a=>({label:"Agencia · "+a.name, email:a.email, user:{role:"agency", agencyId:a.id}})),
+    ...DB.agencies.map(a=>({label:"Control de acceso · "+a.name, email:"control@"+a.email.split("@")[1], user:{role:"validator", agencyId:a.id}}))];
+}
+function bindLogin(){
+  const e=$("#lg-e"), p=$("#lg-p"), err=$("#lg-err");
+  const fail = m => { err.textContent=m; err.hidden=false; };
+  $("#lg-demo").onchange = ev => { const u=demoUsers()[ev.target.value]; if(!u) return; e.value=u.email; p.value="demo2026"; err.hidden=true; };
+  $("#login").onsubmit = ev => {
+    ev.preventDefault();
+    if (!e.value.trim() || !p.value) return fail("Escribe tu email y tu contraseña.");
+    const u = demoUsers().find(x=>norm(x.email)===norm(e.value));
+    if (!u) return fail("No hay ningún usuario con ese email. Para la demo, elige un perfil abajo.");
+    S.user = {...u.user}; S.view = S.user.role==="validator" ? "host" : "events"; S.host={step:"idle"}; S.filter={agency:"all",status:"all",q:""};
+    render(); scrollTo(0,0);
+  };
+  $('[data-act="reset"]').onclick=resetDemo;
+}
+
+/* events list */
+function viewEvents(){
+  const evs = visibleEvents();
+  const f = S.filter;
+  let list = evs.filter(e => (f.agency==="all"||e.agencyId===f.agency) && (f.status==="all"||status(e).k===f.status) && (!f.q || norm(e.name+" "+e.city).includes(norm(f.q))));
+  const live = evs.filter(e=>status(e).k==="live").length;
+  const upcoming = evs.filter(e=>["prep","borrador"].includes(status(e).k)).length;
+  const closed = evs.filter(e=>e.closed);
+  const avgPct = closed.length ? Math.round(closed.reduce((s,e)=>s+metrics(e).pct,0)/closed.length) : 0;
+  const ag = S.user.agencyId ? agency(S.user.agencyId) : null;
+  return `
+  <div class="pagehead"><div><div class="eyebrow">${isAdmin()?"Todas las agencias":"Agencia"}</div><h1>${isAdmin()?"Eventos<em>.</em>":"Mis eventos<em>.</em>"}${T(isAdmin()?"events-admin":"events-agency")}</h1>
+    <p>${isAdmin()?"Todos los eventos de Menarini España, sea cual sea la agencia que los gestiona.":"Listas de participantes y QR de los eventos que Menarini ha asignado a "+esc(ag.name)+"."}</p></div>
+    ${isAdmin()?`<div class="row"><button class="btn primary" data-act="new-event">${ICON.plus}Nuevo evento</button>${T("new-event")}</div>`:""}
+  </div>
+  ${!isAdmin()?`<div class="scope">${ICON.lock.replace('<svg','<svg width="16" height="16"')} Solo ves los eventos asignados a <b>${esc(ag.name)}</b>.${T("scope")}</div>`:""}
+  ${isAdmin()?`<div class="stats">${T("stats","abs")}
+    <div class="stat"><b class="num">${live}</b><span>En curso ahora</span></div>
+    <div class="stat"><b class="num">${upcoming}</b><span>Próximos eventos</span></div>
+    <div class="stat"><b class="num">${evs.reduce((s,e)=>s+e.attendees.length,0)}</b><span>Asistentes cargados</span></div>
+    <div class="stat"><b class="num">${avgPct}<small>%</small></b><span>Asistencia media en cerrados</span></div>
+  </div>`:""}
+  <div class="filters">
+    <input id="f-q" type="search" placeholder="Buscar evento o ciudad" value="${esc(f.q)}" aria-label="Buscar evento">
+    ${isAdmin()?`<select id="f-ag" aria-label="Agencia"><option value="all">Todas las agencias</option>${DB.agencies.map(a=>`<option value="${a.id}" ${f.agency===a.id?"selected":""}>${esc(a.name)}</option>`).join("")}</select>`:""}
+    ${isAdmin()?`<select id="f-st" aria-label="Estado">${[["all","Todos los estados"],["live","En curso"],["prep","En preparación"],["borrador","Sin asistentes"],["cierre","Pendiente de cierre"],["cerrado","Cerrado"]].map(([k,l])=>`<option value="${k}" ${f.status===k?"selected":""}>${l}</option>`).join("")}</select>`:""}
+  </div>
+  ${list.length? `<div class="events">${T("evrow","abs")}${list.map(evRow).join("")}</div>` : `<div class="empty"><h3>No hay eventos con estos filtros</h3>Cambia los filtros o crea un evento nuevo.</div>`}`;
+}
+function evRow(e){
+  const st = status(e), m = metrics(e), d = new Date(e.start);
+  let prog = "";
+  if (isAdmin() && (st.k==="live"||e.closed)) prog = `<div class="muted num" style="font-size:14px">${m.came} de ${m.N} asistentes · ${m.pct}%</div><div class="bar-mini"><i style="width:${m.pct}%"></i></div>`;
+  else if (e.attendees.length) prog = `<div class="muted num" style="font-size:14px">${m.N} ${isAdmin()?"inscritos":"participantes"} · ${e.qrAgency ? (isAdmin()?"QR enviados a la agencia":"QR disponibles") : e.qrReady ? (isAdmin()?"QR sin enviar":"QR pendientes") : "QR sin generar"}</div>`;
+  else prog = `<div class="muted" style="font-size:14px">Falta cargar el Excel</div>`;
+  return `<button class="ev" data-open="${e.id}">
+    <span class="date ${multi(e)?"rng":""}"><b class="num">${d.getDate()}${multi(e)?"–"+new Date(e.end).getDate():""}</b><span>${MONTHS[d.getMonth()]} ${d.getFullYear()}</span></span>
+    <span><h3>${esc(e.name)}</h3><span class="meta">${esc(e.venue)}, ${esc(e.city)} · ${fmtTime(e.start)}–${fmtTime(e.end)}${isAdmin()?" · "+esc(agency(e.agencyId).name):""}</span></span>
+    <span class="c3">${prog}</span>
+    <span class="c4"><span class="pill ${st.c}">${st.l}</span></span>
+    <span class="arrow" aria-hidden="true">→</span>
+  </button>`;
+}
+
+/* event detail */
+function phaseOf(ev){ const k=status(ev).k; return k==="live"?"exec":(ev.closed||k==="cierre")?"post":"prep"; }
+function viewEvent(){
+  const ev = event(S.eventId); if(!ev) return "";
+  const st = status(ev), m = metrics(ev);
+  const tab = isAdmin() ? (S.tab || phaseOf(ev)) : "prep";
+  const ph = [
+    ["prep","Fase 1","Preparación", ev.attendees.length ? `${m.N} asistentes · ${ev.qrAgency?"QR enviados a la agencia":"QR sin enviar"}` : "Carga el Excel de asistentes"],
+    ["exec","Fase 2","Ejecución", ev.closed ? `${m.came} asistieron` : st.k==="live" ? `${m.inside} dentro ahora` : "Registro de entradas y salidas"],
+    ["post","Fase 3","Post evento", ev.report ? "Informe enviado" : ev.closed ? "Informe listo" : "Informe al cerrar el evento"]
+  ];
+  let content = tab==="prep" ? tabPrep(ev, m) : tab==="exec" ? tabExec(ev, m) : tabPost(ev, m);
+  return `
+  <button class="back" data-act="back">← ${isAdmin()?"Todos los eventos":"Mis eventos"}</button>
+  <div class="evhead">
+    <div><span class="pill ${st.c}">${st.l}</span><h1>${esc(ev.name)}</h1>
+      <div class="meta"><span>${fmtRange(ev)}, ${fmtTime(ev.start)}–${fmtTime(ev.end)}${multi(ev)?" cada día":""}</span><span>${esc(ev.venue)}, ${esc(ev.city)}</span><span>Agencia: <b style="color:var(--ink)">${esc(agency(ev.agencyId).name)}</b></span></div></div>
+    <div class="row"></div>
+  </div>
+  ${!isAdmin()?"":`<div class="phases" role="tablist">${T("phases","abs")}${ph.map(([k,a,t,s])=>`<button class="phase" role="tab" data-tab="${k}" aria-selected="${tab===k}"><span class="k">${a}</span><span class="t">${t}</span><span class="s">${s}</span></button>`).join("")}</div>`}
+  ${content}`;
+}
+
+function tabPrep(ev, m){
+  const loaded = ev.attendees.length>0, admin = isAdmin();
+  const canEdit = admin && !ev.closed;
+  const shared = !!ev.qrAgency, agName = esc(agency(ev.agencyId).name);
+  const canDl = ev.qrReady && (admin || shared);
+  const steps = [
+    [loaded, "Excel de asistentes cargado", loaded? m.N+" asistentes" : "Sube el Excel con el listado"],
+    [ev.qrReady, "QR nominales generados", ev.qrReady? "Uno por asistente" : "Se generan con un clic"],
+    [shared, "QR enviado a Agencia", shared? agName+" · "+fmtDate(ev.qrAgency.at) : "Se envían a "+agName+" con un clic"]
+  ];
+  const curIdx = steps.findIndex(s=>!s[0]);
+  const rows = ev.attendees.slice(0, S.showAll ? 9999 : 25);
+  const actions = admin
+    ? (!ev.qrReady ? (canEdit?`<button class="btn primary" data-act="gen-qr">${ICON.qr}Generar QR</button>${T("gen-qr")}`:"")
+        : `${canEdit && !shared ? `<button class="btn primary" data-act="send-qr">${ICON.send}Enviar QR a la agencia</button>${T("send-qr")}`:""}<button class="btn ghost" data-act="zip-qr">${ICON.dl}Descargar credenciales (.zip)</button>${T("zip-admin")}`)
+    : (canDl ? `<button class="btn primary" data-act="zip-qr">${ICON.dl}Descargar todas las credenciales (.zip)</button>${T("zip-agency")}` : "");
+  const aside = admin
+    ? `<div class="panel"><div class="eyebrow">Checklist de preparación</div><h2>Antes del evento${T("checklist")}</h2>
+        <ol class="steps">${steps.map((s,i)=>`<li class="${s[0]?"done":i===curIdx?"cur":""}"><span class="dot">${s[0]?"✓":i+1}</span><span>${s[1]}<small>${s[2]}</small></span></li>`).join("")}</ol></div>`
+    : `<div class="panel"><div class="eyebrow">Credenciales</div><h2>Para los participantes${T("cred-panel")}</h2>
+        <p style="margin:8px 0 0;font-size:15px">${canDl ? "Descarga el .zip con la credencial de cada participante, o usa el icono de imprimir para ver y descargar una sola. Después puedes imprimirlas o enviarlas a cada persona." : "Menarini todavía no ha enviado los QR de este evento. Podrás descargarlos aquí en cuanto lo haga."}</p></div>`;
+  return `<div class="grid2">
+  <div>
+    ${canEdit?`<div class="drop" id="drop">
+      <h3>${loaded?"Actualizar el listado de asistentes":"Carga el listado de asistentes"}${T("upload")}</h3>
+      <div class="muted" style="font-size:15px">Arrastra aquí el Excel (.xlsx o .csv) con columnas Nombre, Apellidos, Email, Centro y Especialidad.</div>
+      <div class="row">
+        <label class="btn primary" for="file-xls">${ICON.up}Subir Excel</label><input id="file-xls" type="file" accept=".xlsx,.xls,.csv" hidden>
+        <button class="btn ghost" data-act="sample-xls">Usar Excel de ejemplo</button>
+        <button class="btn ghost" data-act="template">${ICON.dl}Plantilla</button>
+      </div>
+    </div>`:""}
+    ${!admin && loaded && !canDl ? `<div class="scope">Los QR estarán disponibles cuando Menarini los envíe a ${agName}.</div>`:""}
+    ${loaded? `
+    <div class="row" style="justify-content:space-between;margin-bottom:12px">
+      <h2 style="font-family:var(--display);font-size:26px;font-weight:600">${admin?"Asistentes":"Participantes"} <span class="muted num">(${m.N})</span></h2>
+      <div class="row">${actions}</div>
+    </div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>QR${T("qr-col")}</th><th>${admin?"Asistente":"Participante"}</th><th>Centro</th><th>Especialidad</th>${canDl?`<th class="r">Credencial${T("cred-col")}</th>`:""}</tr></thead>
+      <tbody>${rows.map(a=>`<tr>
+        <td>${canDl?`<span class="qrthumb" data-qr="${a.id}" title="Ver QR">${qrSvg(qrPayload(ev,a))}</span>`:'<span class="muted">—</span>'}</td>
+        <td><b>${esc(a.nombre)} ${esc(a.apellidos)}</b><div class="muted" style="font-size:13px">${esc(a.email)}</div></td>
+        <td>${esc(a.centro)}</td><td>${esc(a.especialidad)}</td>${canDl?`<td class="r"><button class="iconbtn" data-cred="${a.id}" title="Ver e imprimir credencial" aria-label="Credencial de ${esc(a.nombre)} ${esc(a.apellidos)}">${ICON.print}</button></td>`:""}</tr>`).join("")}</tbody>
+    </table>${m.N>25 && !S.showAll?`<div class="more">Mostrando 25 de ${m.N}. <button class="btn sm ghost" data-act="show-all">Ver todos</button></div>`:""}</div>` :
+    `<div class="empty"><h3>Todavía no hay ${admin?"asistentes":"participantes"}</h3>${admin?"Cuando subas el Excel aparecerán aquí y podrás generar sus QR.":"Menarini aún no ha cargado el listado de este evento."}</div>`}
+  </div>
+  <aside>
+    ${aside}
+    <div class="panel"><div class="eyebrow">Cómo funciona el QR</div>
+      <p style="margin:8px 0 0;font-size:15px">Cada QR es nominal y solo vale para este evento. Si alguien enseña el QR de otro evento, el control de acceso lo verá en rojo al escanearlo.</p>
+    </div>
+  </aside></div>`;
+}
+
+function feedItems(ev, limit){
+  const items=[];
+  ev.attendees.forEach(a=>a.log.forEach(l=>items.push({ts:l.ts,t:l.t,auto:l.auto,a})));
+  items.sort((x,y)=>y.ts-x.ts);
+  return items.slice(0,limit);
+}
+function tabExec(ev, m){
+  const st = status(ev).k;
+  if (!ev.attendees.length || !ev.qrReady) return `<div class="empty"><h3>El control de acceso se activa cuando los QR estén listos</h3>Completa la fase de preparación: carga el Excel y genera los QR.</div>`;
+  const items = feedItems(ev, 40);
+  const note = ev.closed ? `<div class="scope">Evento cerrado el ${fmtDate(ev.closedAt)} a las ${fmtTime(ev.closedAt)}. Los registros son de solo lectura.</div>`
+    : st==="live" ? (m.multi && m.dayIdx>=0 ? `<div class="scope">Día ${m.dayIdx+1} de ${m.perDay.length} · ${shortDay(Date.now())}. Las entradas son las de hoy; el informe final reúne todos los días.</div>` : "") : `<div class="scope">El evento empieza el ${fmtDate(ev.start)} a las ${fmtTime(ev.start)}. El registro lo hace el personal de la agencia con el usuario de Control de acceso.</div>`;
+  return `${note}
+  <div class="live">${T("live","abs")}
+    <div class="g"><b class="num">${m.inside}</b><span>Dentro ahora</span></div>
+    <div><b class="num">${m.multi&&m.dayIdx>=0?m.cameToday:m.came}<small class="muted" style="font-size:20px"> / ${m.N}</small></b><span>Han entrado${m.multi&&m.dayIdx>=0?" hoy":""}</span></div>
+    <div class="o"><b class="num">${m.out}</b><span>Fuera (salida)</span></div>
+    <div><b class="num">${m.multi&&m.dayIdx>=0?m.N-m.cameToday:m.noShow}</b><span>Sin llegar${m.multi&&m.dayIdx>=0?" hoy":""}</span></div>
+  </div>
+  <div class="grid2">
+    <div>
+      <div class="row" style="justify-content:space-between;margin-bottom:12px"><h2 style="font-family:var(--display);font-size:26px;font-weight:600">Actividad reciente${T("feed")}</h2>
+      ${!ev.closed?`<div class="row">${isAdmin()||st!=="prep"?`<button class="btn ghost" data-act="close-ev">Cerrar evento</button>${T("close-ev")}`:""}</div>`:""}</div>
+      ${items.length? `<div class="panel" style="padding:4px 16px"><ul class="feed">${items.map(i=>`<li><time>${fmtTime(i.ts)}</time><span><b>${esc(i.a.nombre)} ${esc(i.a.apellidos)}</b> <span class="muted" style="font-size:13px">· ${esc(i.a.especialidad)}</span></span><span class="pill ${i.t==="in"?"p-dentro":"p-fuera"}">${i.t==="in"?"Entrada":i.auto?"Cierre":"Salida"}</span></li>`).join("")}</ul></div>`
+        : `<div class="empty"><h3>Aún no hay registros</h3>Las entradas aparecerán aquí en cuanto el control de acceso empiece a escanear.</div>`}
+    </div>
+    <aside><div class="panel"><div class="eyebrow">En la puerta</div><h2>Cómo se registra</h2>
+      <ol class="steps">
+        <li class="done"><span class="dot">1</span><span>El personal entra con el usuario de Control de acceso<small>En el iPad o el móvil; solo puede escanear QR</small></span></li>
+        <li class="done"><span class="dot">2</span><span>Escanea el QR del participante<small>El QR identifica el evento y la persona</small></span></li>
+        <li class="done"><span class="dot">3</span><span>Marca Entrada o Salida<small>Y aparece la confirmación</small></span></li>
+        <li class="done"><span class="dot">4</span><span>Al terminar, la agencia cierra el evento<small>Se genera el informe automáticamente</small></span></li>
+      </ol></div></aside>
+  </div>`;
+}
+
+function arrivalSeries(ev){
+  const days = evDays(ev), bin = 30;
+  const per = days.map(d=>{ const k=new Date(d).toDateString(), mins=[]; ev.attendees.forEach(a=>{ const f=a.log.find(l=>l.t==="in" && new Date(l.ts).toDateString()===k); if(f) mins.push(tod(f.ts)); }); return {d, mins}; });
+  const all = per.flatMap(p=>p.mins); if (!all.length) return null;
+  const m0 = Math.floor(Math.min(...all, tod(ev.start))/bin)*bin, m1 = Math.ceil((Math.max(...all)+1)/bin)*bin, n = Math.max(1, Math.round((m1-m0)/bin));
+  const series = per.map(p=>{ const c=Array(n).fill(0); p.mins.forEach(t=>c[Math.min(n-1, Math.floor((t-m0)/bin))]++); return {d:p.d, counts:c}; });
+  return {m0, bin, n, series, top: Math.ceil(Math.max(...series.flatMap(x=>x.counts))/20)*20 || 20};
+}
+function hourChart(ev){
+  const A = arrivalSeries(ev); if (!A) return "";
+  const {n, series, top, m0, bin} = A, k = series.length, cls = ["b","b2","b3"];
+  const W=640,H=230,L=34,B=34,T=14,R=8, bw=(W-L-R)/n;
+  const y = v => T + (H-T-B)*(1-v/top);
+  let g = "";
+  for(let i=0;i<=4;i++){ const v=top*i/4; g+=`<line class="gl" x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${L-6}" y="${y(v)+4}" text-anchor="end">${Math.round(v)}</text>`; }
+  for(let i=0;i<n;i++){ const x0=L+i*bw+bw*.12, gw=bw*.76, w=gw/k;
+    series.forEach((sr,j)=>{ const c=sr.counts[i], x=x0+j*w;
+      g+=`<rect class="${cls[j%3]}" x="${x}" y="${y(c)}" width="${w*.92}" height="${(H-B)-y(c)}"/>`;
+      if(c && (k===1 || w>13)) g+=`<text class="bl" x="${x+w*.46}" y="${y(c)-5}" text-anchor="middle">${c}</text>`; });
+    if(n<=14 || i%2===0) g+=`<text class="ax" x="${x0+gw/2}" y="${H-B+16}" text-anchor="middle">${fmtMin(m0+i*bin)}</text>`; }
+  const legend = k>1 ? `<div class="legend">${series.map((sr,j)=>`<span><i class="${cls[j%3]}"></i>Día ${j+1} · ${shortDay(sr.d)}</span>`).join("")}</div>` : "";
+  return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Llegadas por franjas de 30 minutos">${g}</svg>${legend}</div>`;
+}
+function reportRows(ev){
+  const endTs = ev.closed?ev.closedAt:Math.min(Date.now(),ev.end), days = evDays(ev);
+  return ev.attendees.map(a=>{
+    const spans = staySpans(a,endTs), stay = spans.reduce((s,[x,y])=>s+(y-x),0);
+    const firstIn = a.log.find(l=>l.t==="in"), lastOut = [...a.log].reverse().find(l=>l.t==="out");
+    const dd = days.map(d=>{ const k=new Date(d).toDateString(), L=a.log.filter(l=>new Date(l.ts).toDateString()===k), fi=L.find(l=>l.t==="in"), lo=[...L].reverse().find(l=>l.t==="out"); return {d, in:fi&&fi.ts, out:lo&&lo.ts, val:(a.val||{})[k]}; });
+    const nDays = dd.filter(x=>x.in).length, v = valOf(a, ev.start);
+    return {a, val:v, days:dd, nDays, came:!!firstIn, firstIn:firstIn&&firstIn.ts, lastOut:lastOut&&lastOut.ts, stay, temp:Math.max(0,a.log.filter(l=>l.t==="in").length-nDays)};
+  });
+}
+function tabPost(ev, m){
+  if (!ev.closed){
+    const st = status(ev).k;
+    return `<div class="empty"><h3>El informe se genera al cerrar el evento</h3>
+      <p style="max-width:52ch;margin:8px auto 18px">Al cerrarlo, las personas que sigan dentro quedan registradas con salida a la hora de cierre y se calcula el informe.</p>
+      ${ev.attendees.length && ev.qrReady && (st==="live"||st==="cierre") ? `<button class="btn primary" data-act="close-ev">Cerrar evento y generar informe</button>${T("close-ev")}` : `<span class="muted">Disponible cuando el evento haya empezado.</span>`}</div>`;
+  }
+  const rows = reportRows(ev).sort((x,y)=> (y.came-x.came) || (x.firstIn||0)-(y.firstIn||0));
+  const shown = S.showAll ? rows : rows.slice(0,20);
+  const days = evDays(ev), multiD = days.length>1;
+  const nVal = multiD ? rows.reduce((s,r)=>s+r.days.filter(x=>x.val&&x.val.validatedAt).length,0) : rows.filter(r=>r.val&&r.val.validatedAt).length;
+  const dayHeads = multiD ? days.map((d,i)=>`<th class="r">Día ${i+1}<br><span style="font-weight:600">${shortDay(d)}</span></th>`).join("") : '<th class="r">Entrada</th><th class="r">Salida</th>';
+  const dayCells = r => multiD ? r.days.map(x=>`<td class="r num">${x.in?fmtTime(x.in)+"–"+(x.out?fmtTime(x.out):""):"—"}</td>`).join("") : `<td class="r num">${r.firstIn?fmtTime(r.firstIn):"—"}</td><td class="r num">${r.lastOut?fmtTime(r.lastOut):"—"}</td>`;
+  const valCell = r => { if (multiD){ const ok=r.days.filter(x=>x.val&&x.val.validatedAt).length, pend=r.days.some(x=>x.val&&!x.val.validatedAt); return ok?`<span class="sent">✓ ${ok} de ${days.length} días</span>`:pend?'<span class="notsent">Pendiente</span>':'<span class="muted">—</span>'; }
+    return r.val&&r.val.validatedAt?`<span class="sent">✓ ${fmtTime(r.val.validatedAt)}</span>`:r.val?'<span class="notsent">Pendiente</span>':'<span class="muted">—</span>'; };
+  return `
+  ${ev.report? `<div class="sentbox">${ICON.send.replace('<svg','<svg width="20" height="20" style="color:var(--ok);flex:none;margin-top:2px"')}<div><b>Informe enviado</b> el ${fmtDate(ev.report.sentAt)} a las ${fmtTime(ev.report.sentAt)} a ${ev.report.to.map(esc).join(", ")}.</div></div>`:""}
+  <div class="pagehead" style="margin-bottom:16px"><div><div class="eyebrow">Informe de asistencia</div><h1 style="font-size:36px">Resultado del evento<em>.</em></h1><p>Mismo formato para todas las agencias.</p></div>
+    <div class="row"><button class="btn ghost" data-act="dl-report">${ICON.dl}Descargar Excel</button>${T("dl-report")}<button class="btn coral" data-act="pdf-report">${ICON.print}Imprimir informe</button>${T("pdf-report")}${!ev.report?`<button class="btn primary" data-act="send-report">${ICON.send}Enviar informe a Menarini</button>${T("send-report")}`:""}</div></div>
+  <div class="stats">${T("rstats","abs")}
+    <div class="stat"><b class="num">${m.came}<small> / ${m.N}</small></b><span>Asistentes / inscritos</span></div>
+    <div class="stat"><b class="num">${m.pct}<small>%</small></b><span>Tasa de asistencia</span></div>
+    <div class="stat"><b class="num">${fmtDur(m.avgStay).replace(" min","<small> min</small>").replace(" h ","<small> h </small>")}</b><span>Permanencia media por día</span></div>
+    <div class="stat"><b class="num">${m.temp}</b><span>Salidas temporales con vuelta</span></div>
+  </div>
+  <div class="grid2">
+    <div class="panel"><div class="eyebrow">Llegadas</div><h2>Entradas por franja de 30 minutos${T("chart")}</h2>${hourChart(ev)}</div>
+    <div class="panel"><div class="eyebrow">Resumen</div><h2>Cifras clave${T("summary")}</h2>
+      <ol class="steps">
+        ${multiD ? m.perDay.map((p,i)=>`<li><span class="dot">${i+1}</span><span>Día ${i+1} · ${shortDay(p.d)}: ${p.came} asistentes<small>${m.N?Math.round(p.came/m.N*100):0}% de los inscritos</small></span></li>`).join("") : ""}
+        <li><span class="dot">✓</span><span>${nVal} ${multiD?"validaciones de email":"emails validados por los médicos"}<small>Validación en la primera entrada de cada día</small></span></li>
+        <li><span class="dot">✓</span><span>${m.noShow} inscritos no asistieron<small>${100-m.pct}% del total</small></span></li>
+        <li><span class="dot">✓</span><span>Horario: ${fmtTime(ev.start)}–${fmtTime(ev.end)}${multiD?" cada día":""}<small>Cerrado a las ${fmtTime(ev.closedAt)}</small></span></li>
+        <li><span class="dot">✓</span><span>Agencia: ${esc(agency(ev.agencyId).name)}<small>${ev.qrAgency?"QR enviados el "+fmtDate(ev.qrAgency.at):"QR no enviados"}</small></span></li>
+      </ol></div>
+  </div>
+  <h2 style="font-family:var(--display);font-size:26px;font-weight:600;margin:28px 0 12px">Detalle por asistente${T("detail")}</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Asistente</th><th>Especialidad</th><th>Estado</th>${dayHeads}<th class="r">Permanencia${multiD?" total":""}</th><th class="r">Salidas temp.</th><th>Email validado</th></tr></thead>
+    <tbody>${shown.map(r=>`<tr><td><b>${esc(r.a.nombre)} ${esc(r.a.apellidos)}</b><div class="muted" style="font-size:13px">${esc(r.a.centro)}</div></td><td>${esc(r.a.especialidad)}</td>
+      <td>${r.came?`<span class="pill p-dentro">Asistió${multiD?` · ${r.nDays}/${days.length}`:""}</span>`:'<span class="pill p-pend">No asistió</span>'}</td>
+      ${dayCells(r)}<td class="r num">${r.came?fmtDur(r.stay):"—"}</td><td class="r num">${r.came?r.temp:"—"}</td><td>${valCell(r)}</td></tr>`).join("")}</tbody>
+  </table>${rows.length>20 && !S.showAll?`<div class="more">Mostrando 20 de ${rows.length}. <button class="btn sm ghost" data-act="show-all">Ver todos</button></div>`:""}</div>`;
+}
+
+/* agencies (admin) */
+function viewAgencies(){
+  return `<div class="pagehead"><div><div class="eyebrow">Administración</div><h1>Agencias<em>.</em>${T("agencies")}</h1><p>Cada agencia solo accede a los eventos que Menarini le asigna.</p></div>
+    <div class="row"><button class="btn primary" data-act="new-agency">${ICON.plus}Nueva agencia</button>${T("new-agency")}</div></div>
+  <div class="agencies">${DB.agencies.map(a=>{
+    const evs = DB.events.filter(e=>e.agencyId===a.id), closed = evs.filter(e=>e.closed);
+    const pct = closed.length? Math.round(closed.reduce((s,e)=>s+metrics(e).pct,0)/closed.length)+"%" : "—";
+    return `<div class="ag"><div class="eyebrow">Agencia</div><h3>${esc(a.name)}</h3>
+      <dl><dt>Contacto</dt><dd>${esc(a.contacto)}</dd><dt>Email</dt><dd style="word-break:break-all">${esc(a.email)}</dd><dt>Usuarios</dt><dd class="num">${a.usuarios}</dd><dt>Eventos</dt><dd class="num">${evs.length} (${evs.filter(e=>!e.closed).length} activos)</dd><dt>Asistencia media</dt><dd class="num">${pct}</dd></dl>
+      <div class="row" style="margin-top:14px"><button class="btn sm ghost" data-filter-ag="${a.id}">Ver sus eventos</button><button class="btn sm ghost" data-invite="${a.id}">Invitar usuario</button></div></div>`;}).join("")}</div>`;
+}
+
+/* reports */
+function viewReports(){
+  const evs = visibleEvents().filter(e=>e.closed).sort((a,b)=>b.start-a.start);
+  return `<div class="pagehead"><div><div class="eyebrow">Post evento</div><h1>Informes<em>.</em>${T("reports")}</h1><p>Informes de asistencia de los eventos cerrados${isAdmin()?", de todas las agencias":""}.</p></div></div>
+  ${evs.length? `<div class="tablewrap"><table><thead><tr><th>Evento</th><th>Fecha</th>${isAdmin()?"<th>Agencia</th>":""}<th class="r">Inscritos</th><th class="r">Asistentes</th><th class="r">Asistencia</th><th>Envío</th><th></th></tr></thead>
+    <tbody>${evs.map(e=>{const m=metrics(e);return `<tr><td><b>${esc(e.name)}</b><div class="muted" style="font-size:13px">${esc(e.city)}</div></td><td class="num">${fmtRange(e)}</td>${isAdmin()?`<td>${esc(agency(e.agencyId).name)}</td>`:""}<td class="r num">${m.N}</td><td class="r num">${m.came}</td><td class="r num"><b>${m.pct}%</b></td><td>${e.report?'<span class="sent">✓ Enviado</span>':'<span class="notsent">Sin enviar</span>'}</td><td><button class="btn sm ghost" data-open-report="${e.id}">Ver informe</button></td></tr>`}).join("")}</tbody></table></div>`
+  : `<div class="empty"><h3>Aún no hay informes</h3>Aparecerán aquí cuando se cierre el primer evento.</div>`}`;
+}
+
+/* control de acceso: the staff picks their agency's event, then scans */
+const isToday = ts => new Date(ts).toDateString()===new Date().toDateString();
+/* validación por email: una vez al día, la primera vez que se escanea el QR */
+const dayKey = (ts=Date.now()) => new Date(ts).toDateString();
+const valOf = (a, ts) => (a.val||{})[dayKey(ts)];
+const maskEmail = e => { const [u,d] = String(e||"").split("@"); return (u||"").slice(0,2)+"•••@"+(d||""); };
+function sendValidation(a){ a.val = a.val||{}; a.val[dayKey()] = {sentAt:Date.now()}; persist(); }
+function markValidated(a){ const v = valOf(a); if (v && !v.validatedAt){ v.validatedAt = Date.now(); persist(); } }
+let valTimer = null;
+function parseQR(text, evId){
+  const p = String(text||"").split("|");
+  if (p[0]!=="MNR") return {err:{kind:"err", h:"QR no reconocido", d:"El código no pertenece a esta plataforma."}};
+  const ev = event(p[1]);
+  if (!ev) return {err:{kind:"err", h:"Evento no encontrado", d:"El evento de este QR no existe o se ha eliminado."}};
+  if (evId && ev.id!==evId) return {err:{kind:"err", h:"QR de otro evento", ev, d:"Este QR no es para el evento que estás controlando."}};
+  const a = ev.attendees.find(x=>x.id===p[2]);
+  if (!a || a.token!==p[3]) return {err:{kind:"err", h:"QR no válido", d:"El participante no figura en el listado de este evento."}};
+  const n = a.nombre+" "+a.apellidos;
+  if (ev.closed) return {err:{kind:"err", h:"Evento cerrado", n, d:"Este evento ya está cerrado y no admite registros."}};
+  if (!isEventDay(ev)) return {err:{kind:"err", h:"Este QR no es para hoy", n, d:"Fecha del evento: "+fmtRange(ev)+"."}};
+  return {ev, a};
+}
+function hostShell(body, demo, cls){
+  const validator = S.user.role==="validator";
+  return `<div class="host ${cls||""}">
+    <div class="top"><img class="logo" src="${LOGO}" alt="Menarini"><h1>Control de acceso${validator?`<span class="ag"> · ${esc(agency(S.user.agencyId).name)}</span>`:""}</h1>${demoToggle()}<button class="exit" data-act="host-exit" aria-label="${validator?"Cerrar sesión":"Salir"}"><span class="long">${validator?"Cerrar sesión":"Salir"}</span><span class="short" aria-hidden="true">Salir</span></button></div>
+    <div class="body">${body}${demo?`
+      <input id="cam" type="file" accept="image/*" capture="environment" hidden>
+      <div class="row demo-row"><span class="demo-chip">Demo</span>${T("sim")}<button class="btn sm ghost" data-act="sim-scan">Simular escaneo</button><button class="btn sm ghost" data-act="sim-bad">Simular QR de otro evento</button></div>`:""}
+    </div></div>`;
+}
+function viewHost(){
+  const h = S.host, validator = S.user.role==="validator";
+  if (!h.evId){
+    const evs = DB.events.filter(e=>e.agencyId===S.user.agencyId && !e.closed && e.qrReady && e.attendees.length && isEventDay(e)).sort((a,b)=>a.start-b.start);
+    return hostShell(`<div class="pickhead"><div class="eyebrow">Paso 1</div><h2>Elige el evento${T("pick")}</h2><p class="muted">Eventos de hoy listos para escanear.</p></div>
+      ${evs.length ? `<div class="vlist">${evs.map(e=>{const t=isEventDay(e); return `<button class="vev ${t?"now":""}" data-pick="${e.id}" ${t?"":"disabled"}><span class="vtxt"><span class="pill ${t?"p-live":"p-borrador"}">${t?(multi(e)?`Hoy · día ${dayIndex(e)+1} de ${evDays(e).length}`:"Hoy"):"Disponible el "+fmtDate(e.start)}</span><h3>${esc(e.name)}</h3><span class="muted">${fmtTime(e.start)}–${fmtTime(e.end)} · ${esc(e.venue)}, ${esc(e.city)}</span></span>${t?`<span class="go">${ICON.scan}<span>Empezar</span></span>`:""}</button>`}).join("")}</div>`
+        : `<div class="empty"><h3>Hoy no hay eventos para controlar</h3>Los eventos de tu agencia aparecerán aquí el día en que se celebren.</div>`}`, false, "pick");
+  }
+  const sel = event(h.evId);
+  const selBar = `<div class="selev"><span><span class="eyebrow">Evento${T("selev")}</span><b>${esc(sel.name)}</b><span class="muted">${multi(sel)&&dayIndex(sel)>=0?`Día ${dayIndex(sel)+1} de ${evDays(sel).length} · `:""}${fmtTime(sel.start)}–${fmtTime(sel.end)} · ${esc(sel.venue)}, ${esc(sel.city)}</span></span>${validator?`<button class="linkbtn" data-act="change-ev">Cambiar</button>`:""}</div>`;
+  const evCard = ev => ev ? `<div class="evcard"><span class="eyebrow">Evento del QR</span><b>${esc(ev.name)}</b><span class="muted">${fmtRange(ev)} · ${esc(ev.venue)}, ${esc(ev.city)}</span></div>` : "";
+  const stLabel = a => (a.log.length && dayKey(a.log[a.log.length-1].ts)!==dayKey() && a.status!=="dentro") ? "Aún no ha entrado hoy" : a.status==="dentro" ? "Dentro desde las "+fmtTime([...a.log].reverse().find(l=>l.t==="in").ts) : a.status==="fuera" ? "Fuera desde las "+fmtTime(a.log[a.log.length-1].ts) : "Aún no ha entrado";
+  const howto = `<ol class="howto"><li><span><b>Escanea</b> el QR de la credencial</span></li><li><span><b>Primera vez del día:</b> el médico valida el email</span></li><li><span><b>Marca</b> Entrada o Salida</span></li><li><span><b>Comprueba</b> la confirmación en pantalla</span></li></ol>`;
+  let info, act, step = h.step || "idle";
+  if (step==="pending"){
+    const {a} = h.scan, v = valOf(a) || {};
+    info = `<div class="person"><span class="eyebrow">Participante</span><b>${esc(a.nombre)} ${esc(a.apellidos)}</b><span class="muted">${esc(a.especialidad)}</span></div>
+      <div class="valbox" role="status"><span class="h">${ICON.mail}${h.justSent?"Email de validación enviado":"Pendiente de validación"}${T("pending")}</span>
+        <span>${h.justSent?"Es la primera vez que entra hoy. ":""}Hemos enviado un email a <b>${esc(maskEmail(a.email))}</b>${v.sentAt?` a las ${fmtTime(v.sentAt)}`:""}. El médico debe abrirlo y pulsar <b>Validar asistencia</b>.</span>
+        <span class="wait"><span class="spin" aria-hidden="true"></span>A la espera de validación…</span>
+        <span class="muted note">Cuando valide, podrás registrar su entrada.</span></div>`;
+    act = `<button class="btn dark big" data-act="val-check">Comprobar validación</button>
+      <button class="btn ghost big" data-act="val-resend">${ICON.mail}Reenviar email</button>
+      <div class="row demo-inline"><span class="demo-chip">Demo</span><button class="btn sm ghost" data-act="val-sim">Simular que el médico valida</button></div>
+      <label class="scanbtn sm" for="cam">${ICON.scan}Escanear otro QR</label>`;
+  } else if (step==="scanned"){
+    const {a} = h.scan, v = valOf(a);
+    info = `<div class="person"><span class="eyebrow">Participante</span><b>${esc(a.nombre)} ${esc(a.apellidos)}</b><span class="muted">${esc(a.especialidad)}</span><span class="pills"><span class="pill p-dentro">✓ Médico validado${v&&v.validatedAt?" a las "+fmtTime(v.validatedAt):""}</span><span class="pill ${a.status==="dentro"?"p-dentro":a.status==="fuera"?"p-fuera":"p-pend"}">${stLabel(a)}</span></span></div>`;
+    act = `${T("choice","center")}<div class="choice" role="group" aria-label="Registrar"><button class="cin ${a.status!=="dentro"?"sug":""}" data-reg="in">Entrada</button><button class="cout ${a.status==="dentro"?"sug":""}" data-reg="out">Salida</button></div>
+      <button class="btn ghost cancel" data-act="cancel">Cancelar</button>`;
+  } else if (step==="result"){
+    const r = h.last;
+    info = `<div class="result big ${r.kind}" role="status"><span class="ic">${r.kind==="ok"?"✓":r.kind==="warn"?"!":"✕"}</span><span class="h">${esc(r.h)}</span>${r.n?`<span class="n">${esc(r.n)}</span>`:""}${r.time?`<span class="t num">${r.time}</span>`:""}<span class="muted d">${esc(r.d)}</span>${T("result")}</div>
+      ${r.ev && r.ev.id!==h.evId ? evCard(r.ev) : ""}`;
+    act = `<label class="scanbtn sm" for="cam">${ICON.scan}Escanear siguiente</label>`;
+  } else {
+    info = howto;
+    act = `<label class="scanbtn" for="cam">${ICON.scan}Escanear QR<small>Abre la cámara y haz una foto al código</small></label>${T("scan","center")}`;
+  }
+  return hostShell(`${selBar}<div class="hs s-${step}"><div class="hs-info">${info}</div><div class="hs-act">${act}</div></div>`, true);
+}
+function bindHost(){
+  const h = S.host;
+  const show = r => { h.step="result"; h.last=r; h.scan=null; render(); scrollTo(0,0); if(navigator.vibrate) try{navigator.vibrate(r.kind==="ok"?60:[40,60,40])}catch(e){} };
+  const onPayload = text => {
+    const p = parseQR(text, h.evId); if (p.err){ show(p.err); return; }
+    const v = valOf(p.a); h.scan = p;
+    if (!v){ sendValidation(p.a); h.step="pending"; h.justSent=true; }
+    else if (!v.validatedAt){ h.step="pending"; h.justSent=false; }
+    else h.step="scanned";
+    render(); scrollTo(0,0);
+  };
+  clearInterval(valTimer);
+  if (h.step==="pending" && h.scan){
+    valTimer = setInterval(()=>{ if (S.view!=="host" || S.host.step!=="pending"){ clearInterval(valTimer); return; }
+      const v = valOf(S.host.scan.a); if (v && v.validatedAt){ clearInterval(valTimer); S.host.step="scanned"; render(); toast("El médico ha validado su asistencia"); } }, 2000);
+    const toScanned = ()=>{ h.step="scanned"; render(); scrollTo(0,0); };
+    const chk=$('[data-act="val-check"]'); if(chk) chk.onclick=()=>{ const v=valOf(h.scan.a); if(v&&v.validatedAt) toScanned(); else toast("Todavía no ha validado el email. Pídele que revise su bandeja de entrada."); };
+    const rs=$('[data-act="val-resend"]'); if(rs) rs.onclick=()=>{ const v=valOf(h.scan.a); if(v){ v.sentAt=Date.now(); persist(); } h.justSent=true; render(); toast("Email reenviado a "+maskEmail(h.scan.a.email)); };
+    const sim=$('[data-act="val-sim"]'); if(sim) sim.onclick=()=>{ markValidated(h.scan.a); toast("El médico ha validado su asistencia"); toScanned(); };
+  }
+  $('[data-act="host-exit"]').onclick = ()=>{ if (S.user.role==="validator"){ S.user=null; S.view="events"; } else { S.view = S.eventId ? "event" : "events"; S.tab="exec"; } S.host={step:"idle"}; render(); };
+  document.querySelectorAll("[data-pick]").forEach(b=>b.onclick=()=>{ h.evId=b.dataset.pick; h.step="idle"; render(); scrollTo(0,0); });
+  const ch = $('[data-act="change-ev"]'); if (ch) ch.onclick = ()=>{ S.host={step:"idle", evId:null}; render(); };
+  const cam = $("#cam"); if (!cam) return;
+  cam.onchange = e => {
+    const f = e.target.files[0]; if(!f) return;
+    const img = new Image(), url = URL.createObjectURL(f);
+    img.onload = () => {
+      const sc = Math.min(1, 1200/Math.max(img.width,img.height)), c = document.createElement("canvas"); c.width=img.width*sc; c.height=img.height*sc;
+      const x = c.getContext("2d"); x.drawImage(img,0,0,c.width,c.height);
+      const code = jsQR(x.getImageData(0,0,c.width,c.height).data, c.width, c.height); URL.revokeObjectURL(url);
+      code ? onPayload(code.data) : show({kind:"err", h:"No se ha leído ningún QR", d:"Vuelve a intentarlo con el código más cerca y bien iluminado."});
+    };
+    img.onerror = () => show({kind:"err", h:"No se pudo abrir la foto", d:"Prueba de nuevo."});
+    img.src = url;
+  };
+  const c = $('[data-act="cancel"]'); if (c) c.onclick = ()=>{ h.step="idle"; h.scan=null; render(); };
+  document.querySelectorAll("[data-reg]").forEach(b=>b.onclick=()=>{ const {ev,a} = h.scan; const r = registerScan(ev, a, b.dataset.reg); if (r.kind==="ok") r.time = "a las "+fmtTime(Date.now()); show(r); });
+  $('[data-act="sim-scan"]').onclick = ()=>{ const ev = event(h.evId); const a = ev.attendees[Math.floor(Math.random()*ev.attendees.length)]; onPayload(qrPayload(ev,a)); };
+  $('[data-act="sim-bad"]').onclick = ()=>{ const ev = DB.events.find(e=>e.id!==h.evId && e.attendees.length); onPayload(qrPayload(ev, ev.attendees[0])); };
+}
+
+/* ---------- bindings for main views ---------- */
+function bindView(){
+  const on = (sel, fn) => document.querySelectorAll(sel).forEach(el=>el.addEventListener("click", fn));
+  on("[data-open]", e=>{ S.eventId=e.currentTarget.dataset.open; S.view="event"; S.tab=null; S.showAll=false; render(); scrollTo(0,0); });
+  on("[data-open-report]", e=>{ S.eventId=e.currentTarget.dataset.openReport; S.view="event"; S.tab="post"; S.showAll=false; render(); scrollTo(0,0); });
+  on('[data-act="back"]', ()=>{ S.view="events"; S.eventId=null; render(); });
+  on("[data-tab]", e=>{ S.tab=e.currentTarget.dataset.tab; S.showAll=false; render(); });
+  on('[data-act="show-all"]', ()=>{ S.showAll=true; render(); });
+  on('[data-act="host"]', ()=>{ S.view="host"; S.host={step:"idle", evId:S.eventId}; render(); scrollTo(0,0); });
+  on('[data-act="new-event"]', newEventModal);
+  on('[data-act="new-agency"]', newAgencyModal);
+  on("[data-filter-ag]", e=>{ S.filter={agency:e.currentTarget.dataset.filterAg,status:"all",q:""}; S.view="events"; render(); });
+  on("[data-invite]", e=>inviteModal(e.currentTarget.dataset.invite));
+  const fq=$("#f-q"); if(fq) fq.oninput=()=>{ S.filter.q=fq.value; const p=fq.selectionStart; render(); const n=$("#f-q"); n.focus(); try{n.setSelectionRange(p,p)}catch(e){} };
+  const fa=$("#f-ag"); if(fa) fa.onchange=()=>{ S.filter.agency=fa.value; render(); };
+  const fs=$("#f-st"); if(fs) fs.onchange=()=>{ S.filter.status=fs.value; render(); };
+
+  const ev = S.eventId && event(S.eventId);
+  if (!ev) return;
+  on("[data-qr]", e=>{ const a = ev.attendees.find(x=>x.id===e.currentTarget.dataset.qr); isAdmin() ? qrModal(ev,a) : credModal(ev,a); });
+  on("[data-cred]", e=>{ const a = ev.attendees.find(x=>x.id===e.currentTarget.dataset.cred); credModal(ev,a); });
+  on('[data-act="gen-qr"]', ()=>{ ev.qrReady=true; persist(); toast(ev.attendees.length+" QR nominales generados"); render(); });
+  on('[data-act="send-qr"]', ()=>{
+    const ag = agency(ev.agencyId);
+    modal(`<div class="eyebrow">Envío de QR</div><h2>Enviar QR a ${esc(ag.name)}</h2>
+      <p class="muted">La agencia podrá descargar los ${ev.attendees.length} QR desde su panel y recibirá un aviso en ${esc(ag.email)}. <b>En esta demo el aviso es simulado.</b></p>
+      <div class="row" style="margin-top:18px;justify-content:flex-end"><button class="btn ghost" data-x>Cancelar</button><button class="btn primary" id="do-send">${ICON.send}Enviar a la agencia</button></div>`,
+      m=>m.querySelector("#do-send").onclick=()=>{ ev.qrAgency={at:Date.now()}; persist(); closeModal(); toast("QR enviados a "+ag.name+" (simulado)"); render(); });
+  });
+  on('[data-act="zip-qr"]', async e=>{
+    const b=e.currentTarget; b.disabled=true; const old=b.innerHTML; b.textContent="Preparando…";
+    try{ const z = new JSZip(); for(const a of ev.attendees){ z.file("credencial-"+slug(a.apellidos+"-"+a.nombre)+".png", await qrCardBlob(ev,a)); }
+      const blob = await z.generateAsync({type:"blob"}); await saveFile("Credenciales-"+slug(ev.name)+".zip", blob);
+    } finally { b.disabled=false; b.innerHTML=old; }
+  });
+  on('[data-act="template"]', ()=>saveFile("plantilla-asistentes.xlsx", xlsxBlob([{Nombre:"Ana",Apellidos:"Ejemplo Ejemplo",Email:"ana@ejemplo.com",Centro:"Hospital de ejemplo",Especialidad:"Cardiología",Provincia:"Madrid"}],"Asistentes")));
+  on('[data-act="sample-xls"]', ()=>{ const n = 40 + Math.floor(Math.random()*30); importRows(ev, makeAttendees(n, Math.floor(Math.random()*1e6), ["Cardiología","Medicina de Familia","Neumología","Endocrinología"]).map(a=>({Nombre:a.nombre,Apellidos:a.apellidos,Email:a.email,Centro:a.centro,Especialidad:a.especialidad,Provincia:a.provincia})), "Excel de ejemplo"); });
+  const fx = $("#file-xls"); if (fx) fx.onchange = e=>readExcel(ev, e.target.files[0]);
+  const drop = $("#drop");
+  if (drop){
+    drop.addEventListener("dragover", e=>{ e.preventDefault(); drop.classList.add("over"); });
+    drop.addEventListener("dragleave", ()=>drop.classList.remove("over"));
+    drop.addEventListener("drop", e=>{ e.preventDefault(); drop.classList.remove("over"); const f=e.dataTransfer.files[0]; if(f) readExcel(ev,f); });
+  }
+  on('[data-act="close-ev"]', ()=>{
+    const m = metrics(ev);
+    modal(`<div class="eyebrow">Cerrar evento</div><h2>¿Cerrar el evento ahora?</h2>
+      <p class="muted">Hay <b>${m.inside}</b> personas dentro. Se registrará su salida a las ${fmtTime(Math.min(Date.now(),ev.end))} y se generará el informe. Después no se podrán registrar más entradas.</p>
+      <div class="row" style="justify-content:flex-end;margin-top:18px"><button class="btn ghost" data-x>Cancelar</button><button class="btn primary" id="do-close">Cerrar y generar informe</button></div>`,
+      md=>md.querySelector("#do-close").onclick=()=>{ closeEvent(ev); persist(); closeModal(); S.tab="post"; toast("Evento cerrado. Informe generado."); render(); scrollTo(0,0); });
+  });
+  on('[data-act="pdf-report"]', async e=>{
+    const b=e.currentTarget, old=b.innerHTML; b.disabled=true; b.textContent="Preparando PDF…";
+    try{ const blob = await reportPDF(ev), name = "Informe-asistencia-"+slug(ev.name)+".pdf";
+      if (!window.claude){ const u=URL.createObjectURL(blob); const w=window.open(u,"_blank"); if(!w) await saveFile(name, blob); }
+      else await saveFile(name, blob);
+    } catch(err){ toast("No se pudo generar el PDF."); }
+    finally{ b.disabled=false; b.innerHTML=old; }
+  });
+  on('[data-act="dl-report"]', ()=>{
+    const days = evDays(ev), multiD = days.length>1;
+    const rows = reportRows(ev).map(r=>{ const o = {Nombre:r.a.nombre, Apellidos:r.a.apellidos, Email:r.a.email, Centro:r.a.centro, Especialidad:r.a.especialidad, Provincia:r.a.provincia, Asistencia:r.came?"Sí":"No"};
+      if (multiD){ o["Días asistidos"]=r.nDays; r.days.forEach((x,i)=>{ const lb=`Día ${i+1} (${shortDay(x.d)})`; o[lb+" entrada"]=x.in?fmtTime(x.in):""; o[lb+" salida"]=x.out?fmtTime(x.out):""; o[lb+" email validado"]=x.val&&x.val.validatedAt?"Sí":x.val?"Pendiente":"No"; }); }
+      else { o["Primera entrada"]=r.firstIn?fmtTime(r.firstIn):""; o["Última salida"]=r.lastOut?fmtTime(r.lastOut):""; o["Email validado"]=r.val&&r.val.validatedAt?"Sí ("+fmtTime(r.val.validatedAt)+")":r.val?"Pendiente":"No"; }
+      o["Permanencia (min)"]=r.came?Math.round(r.stay/MIN):""; o["Salidas temporales"]=r.came?r.temp:""; return o; });
+    saveFile("Informe-asistencia-"+slug(ev.name)+".xlsx", xlsxBlob(rows,"Asistencia"));
+  });
+  on('[data-act="send-report"]', ()=>{
+    modal(`<div class="eyebrow">Post evento</div><h2>Enviar informe</h2>
+      <p class="muted">El informe se envía con el mismo formato para todas las agencias. <b>En esta demo el envío es simulado.</b></p>
+      <form id="rep-f"><div class="field"><label for="rep-to">Destinatarios</label><input id="rep-to" value="eventos@menarini-demo.example" required></div>
+      <div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" data-x>Cancelar</button><button class="btn primary" type="submit">${ICON.send}Enviar informe</button></div></form>`,
+      md=>md.querySelector("#rep-f").onsubmit=e=>{ e.preventDefault(); ev.report={sentAt:Date.now(), to:md.querySelector("#rep-to").value.split(/[,;\s]+/).filter(Boolean)}; persist(); closeModal(); toast("Informe enviado (simulado)"); render(); });
+  });
+}
+
+/* Excel import */
+function readExcel(ev, file){
+  if(!file) return;
+  const fr = new FileReader();
+  fr.onload = () => {
+    try{ const wb = XLSX.read(new Uint8Array(fr.result), {type:"array"}); const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {defval:""}); importRows(ev, rows, file.name); }
+    catch(e){ toast("No se pudo leer el archivo. Comprueba que es un .xlsx o .csv."); }
+  };
+  fr.readAsArrayBuffer(file);
+}
+function importRows(ev, rows, source){
+  const pick = (r, keys) => { for(const k of Object.keys(r)){ const nk=norm(k); if(keys.some(x=>nk.startsWith(x))) return String(r[k]).trim(); } return ""; };
+  const parsed = [], bad = [];
+  rows.forEach((r,i)=>{
+    const o = {nombre:pick(r,["nombre","name"]), apellidos:pick(r,["apellido","surname","last"]), email:pick(r,["email","e-mail","correo","mail"]), centro:pick(r,["centro","hospital","institucion"]), especialidad:pick(r,["especialidad","specialty"]), provincia:pick(r,["provincia","ciudad","city"])};
+    if(!o.nombre || !/@/.test(o.email)) bad.push(i+2); else parsed.push(o);
+  });
+  const existing = new Set(ev.attendees.map(a=>norm(a.email)));
+  const fresh = parsed.filter(o=>!existing.has(norm(o.email)));
+  modal(`<div class="eyebrow">Carga de asistentes</div><h2>${esc(source)}</h2>
+    <div class="live" style="grid-template-columns:repeat(3,minmax(0,1fr));margin:14px 0">
+      <div class="g"><b class="num">${fresh.length}</b><span>Nuevos</span></div>
+      <div><b class="num">${parsed.length-fresh.length}</b><span>Ya estaban</span></div>
+      <div class="o"><b class="num">${bad.length}</b><span>Con errores</span></div></div>
+    ${bad.length?`<p class="muted" style="font-size:14px">Filas sin nombre o email válido: ${bad.slice(0,12).join(", ")}${bad.length>12?"…":""}. No se importarán.</p>`:""}
+    ${fresh.length?`<div class="tablewrap" style="max-height:200px;overflow:auto"><table><thead><tr><th>Nombre</th><th>Email</th><th>Especialidad</th></tr></thead><tbody>${fresh.slice(0,8).map(o=>`<tr><td>${esc(o.nombre)} ${esc(o.apellidos)}</td><td>${esc(o.email)}</td><td>${esc(o.especialidad)}</td></tr>`).join("")}</tbody></table></div>`:""}
+    <div class="row" style="justify-content:flex-end;margin-top:18px"><button class="btn ghost" data-x>Cancelar</button><button class="btn primary" id="do-imp" ${fresh.length?"":"disabled"}>Añadir ${fresh.length} asistentes</button></div>`,
+    md=>{ const b=md.querySelector("#do-imp"); if(b) b.onclick=()=>{
+      fresh.forEach((o,i)=>ev.attendees.push({...o, id:uid("a"), token:Math.floor(Math.random()*1e9).toString(36).toUpperCase(), qrSent:false, status:"pendiente", log:[]}));
+      persist(); closeModal(); toast(fresh.length+" asistentes añadidos"+(ev.qrReady?" con su QR":"")); render(); }; });
+}
+
+/* modals */
+function credModal(ev, a){
+  modal(`<div class="eyebrow">Credencial</div><h2>${esc(a.nombre)} ${esc(a.apellidos)}</h2><p class="muted" style="margin:0">${esc(a.email)}</p>
+    <div class="credprev" id="credprev"><span class="muted">Preparando credencial…</span></div>
+    <div class="row" style="justify-content:flex-end"><button class="btn ghost" data-x>Cerrar</button><button class="btn primary" id="dl-one">${ICON.dl}Descargar credencial</button></div>`,
+    async md=>{ md.querySelector("#dl-one").onclick=async()=>saveFile("Credencial-"+slug(a.apellidos+"-"+a.nombre)+".png", await qrCardBlob(ev,a));
+      const c = await credentialCanvas(ev,a); const box = md.querySelector("#credprev"); if(box){ box.innerHTML=""; const img=new Image(); img.src=c.toDataURL("image/png"); img.alt="Credencial de "+a.nombre+" "+a.apellidos; box.appendChild(img); } });
+}
+function qrModal(ev, a){
+  modal(`<div class="eyebrow">QR nominal</div><h2>${esc(a.nombre)} ${esc(a.apellidos)}</h2><p class="muted" style="margin:0">${esc(a.email)}</p>
+    <div class="qrbig">${qrSvg(qrPayload(ev,a))}</div>
+    <p class="muted" style="font-size:13px;text-align:center">Código ${esc(a.token)} · válido solo para ${esc(ev.name)}</p>
+    <div class="row" style="justify-content:flex-end"><button class="btn ghost" data-x>Cerrar</button><button class="btn primary" id="dl-one">${ICON.dl}Descargar tarjeta</button></div>`,
+    md=>md.querySelector("#dl-one").onclick=async()=>saveFile("QR-"+slug(a.apellidos+"-"+a.nombre)+".png", await qrCardBlob(ev,a)));
+}
+function newEventModal(){
+  const d = new Date(Date.now()+21*DAY), iso = d.toISOString().slice(0,10);
+  modal(`<div class="eyebrow">Nuevo evento</div><h2>Crear evento</h2><p class="muted" style="margin:0">La agencia asignada lo verá en su panel y podrá cargar los asistentes.</p>
+    <form id="ne">
+      <div class="field"><label for="ne-n">Nombre del evento</label><input id="ne-n" required placeholder="Ej. Jornada de Hipertensión"></div>
+      <div class="two"><div class="field"><label for="ne-d">Fecha de inicio</label><input id="ne-d" type="date" value="${iso}" required></div>
+        <div class="field"><label for="ne-d2">Fecha de fin</label><input id="ne-d2" type="date" value="${iso}" required></div></div>
+      <div class="two"><div class="field"><label for="ne-s">Hora de inicio (cada día)</label><input id="ne-s" type="time" value="09:30" required></div><div class="field"><label for="ne-e">Hora de fin (cada día)</label><input id="ne-e" type="time" value="14:00" required></div></div>
+      <div class="field"><label for="ne-ag">Agencia</label><select id="ne-ag">${DB.agencies.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join("")}</select></div>
+      <div class="two"><div class="field"><label for="ne-v">Sede</label><input id="ne-v" required placeholder="Ej. Hotel Centro"></div><div class="field"><label for="ne-c">Ciudad</label><input id="ne-c" required placeholder="Ej. Madrid"></div></div>
+      <div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" data-x>Cancelar</button><button class="btn primary" type="submit">Crear y asignar</button></div>
+    </form>`, md=>md.querySelector("#ne").onsubmit=e=>{
+      e.preventDefault(); const v=id=>md.querySelector(id).value;
+      const d1 = new Date(v("#ne-d")+"T00:00"), d2 = new Date(v("#ne-d2")+"T00:00"), tm = s=>{const [h,m]=s.split(":").map(Number);return (h*60+m)*MIN;};
+      if (d2 < d1){ toast("La fecha de fin no puede ser anterior a la de inicio."); return; }
+      if (Math.round((d2-d1)/DAY) > 6){ toast("Un evento puede durar como máximo 7 días."); return; }
+      if (tm(v("#ne-e"))<=tm(v("#ne-s"))){ toast("La hora de fin tiene que ser posterior a la de inicio."); return; }
+      const ev = {id:uid("e"), name:v("#ne-n").trim(), agencyId:v("#ne-ag"), venue:v("#ne-v").trim(), city:v("#ne-c").trim(), start:d1.getTime()+tm(v("#ne-s")), end:d2.getTime()+tm(v("#ne-e")), attendees:[], qrReady:false, closed:false};
+      DB.events.push(ev); persist(); closeModal(); toast("Evento creado y asignado a "+agency(ev.agencyId).name); S.view="event"; S.eventId=ev.id; S.tab="prep"; render(); scrollTo(0,0);
+    });
+}
+function newAgencyModal(){
+  modal(`<div class="eyebrow">Administración</div><h2>Nueva agencia</h2>
+    <form id="na"><div class="field"><label for="na-n">Nombre</label><input id="na-n" required></div>
+    <div class="two"><div class="field"><label for="na-c">Persona de contacto</label><input id="na-c" required></div><div class="field"><label for="na-e">Email</label><input id="na-e" type="email" required></div></div>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" data-x>Cancelar</button><button class="btn primary" type="submit">Crear agencia</button></div></form>`,
+    md=>md.querySelector("#na").onsubmit=e=>{ e.preventDefault(); const v=id=>md.querySelector(id).value.trim();
+      DB.agencies.push({id:uid("ag"), name:v("#na-n"), contacto:v("#na-c"), email:v("#na-e"), usuarios:1}); persist(); closeModal(); toast("Agencia creada"); render(); });
+}
+function inviteModal(id){
+  const a = agency(id);
+  modal(`<div class="eyebrow">${esc(a.name)}</div><h2>Invitar usuario</h2><p class="muted" style="margin:0">Tendrá perfil de agencia: solo verá los eventos de ${esc(a.name)}. <b>Invitación simulada.</b></p>
+    <form id="inv"><div class="field"><label for="inv-e">Email</label><input id="inv-e" type="email" required placeholder="nombre@agencia.com"></div>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" data-x>Cancelar</button><button class="btn primary" type="submit">Enviar invitación</button></div></form>`,
+    md=>md.querySelector("#inv").onsubmit=e=>{ e.preventDefault(); a.usuarios++; persist(); closeModal(); toast("Invitación enviada (simulado)"); render(); });
+}
+
+load(); persist(); render();
+</script>
+
+<script>if("serviceWorker" in navigator && location.protocol==="https:"){navigator.serviceWorker.register("sw.js").catch(function(){});}</script>
+</body>
+</html>
