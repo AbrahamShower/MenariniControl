@@ -453,6 +453,21 @@ th .tip{width:18px;height:18px;font-size:12px;margin-left:6px}
 @keyframes tipin{from{transform:scale(.4);opacity:0}}
 @media (prefers-reduced-motion:reduce){.tip{animation:none}.demotgl .sw,.demotgl .sw::after{transition:none}}
 
+/* escáner en vivo */
+.camov{position:fixed;inset:0;z-index:80;background:#000;display:grid;place-items:center}
+.camov video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.camframe{position:relative;width:min(70vw,60vh,340px);aspect-ratio:1;box-shadow:0 0 0 100vmax rgba(0,0,0,.45);overflow:hidden}
+.camframe i{position:absolute;width:38px;height:38px;border:4px solid #fff}
+.camframe i:nth-child(1){top:0;left:0;border-right:0;border-bottom:0}
+.camframe i:nth-child(2){top:0;right:0;border-left:0;border-bottom:0}
+.camframe i:nth-child(3){bottom:0;left:0;border-right:0;border-top:0}
+.camframe i:nth-child(4){bottom:0;right:0;border-left:0;border-top:0}
+.camframe b{position:absolute;left:8%;right:8%;height:3px;background:#E53D4E;box-shadow:0 0 12px #E53D4E;animation:camline 2s ease-in-out infinite alternate}
+@keyframes camline{from{top:10%}to{top:88%}}
+@media (prefers-reduced-motion:reduce){.camframe b{animation:none;top:50%}}
+.camhint{position:absolute;top:calc(28px + env(safe-area-inset-top,0px));left:16px;right:16px;text-align:center;color:#fff;font-size:18px;font-weight:600;margin:0;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+.camcancel{position:absolute;bottom:calc(32px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:#fff;color:#121314;border-color:#fff;min-width:170px;min-height:52px;font-size:17px}
+
 /* modal + toast */
 .scrim{position:fixed;inset:0;background:rgba(10,10,11,.55);display:grid;place-items:center;z-index:50;padding:16px}
 .modal{background:var(--bg);width:min(560px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:26px;border-top:4px solid var(--red)}
@@ -1273,6 +1288,41 @@ const maskEmail = e => { const [u,d] = String(e||"").split("@"); return (u||"").
 function sendValidation(a){ a.val = a.val||{}; a.val[dayKey()] = {sentAt:Date.now()}; persist(); }
 function markValidated(a){ const v = valOf(a); if (v && !v.validatedAt){ v.validatedAt = Date.now(); persist(); } }
 let valTimer = null;
+/* escáner en vivo: cámara trasera + jsQR fotograma a fotograma; si no hay cámara (o dentro de Claude), foto */
+let camStream = null, camStopT = null;
+function stopCam(){ clearTimeout(camStopT); if (camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream = null; } }
+async function liveScan(onCode, onFallback){
+  if (window.claude || !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) || !window.isSecureContext) return onFallback();
+  const ov = document.createElement("div"); ov.className = "camov"; ov.setAttribute("role","dialog"); ov.setAttribute("aria-label","Escáner de QR");
+  ov.innerHTML = `<video playsinline muted autoplay></video><div class="camframe"><i></i><i></i><i></i><i></i><b></b></div><p class="camhint">Apunta al código QR de la credencial</p><button type="button" class="btn camcancel">Cancelar</button>`;
+  document.body.appendChild(ov);
+  const video = ov.querySelector("video"); let done = false, raf = 0;
+  const close = () => { done = true; cancelAnimationFrame(raf); ov.remove(); clearTimeout(camStopT); camStopT = setTimeout(stopCam, 60000); };
+  ov.querySelector(".camcancel").onclick = close;
+  try{
+    clearTimeout(camStopT);
+    if (!camStream || !camStream.active) camStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}, width:{ideal:1280}, height:{ideal:720}}, audio:false});
+  }catch(e){
+    ov.remove();
+    toast(e && e.name==="NotAllowedError" ? "Sin permiso para la cámara. Actívalo en los ajustes del navegador; mientras, puedes hacer una foto al QR." : "No se pudo abrir la cámara. Puedes hacer una foto al QR.");
+    return onFallback();
+  }
+  if (done) return;
+  video.srcObject = camStream; try{ await video.play(); }catch(e){}
+  const c = document.createElement("canvas"), x = c.getContext("2d", {willReadFrequently:true});
+  const tick = () => {
+    if (done) return;
+    if (video.readyState >= 2 && video.videoWidth){
+      const sc = Math.min(1, 720/Math.max(video.videoWidth, video.videoHeight));
+      c.width = video.videoWidth*sc|0; c.height = video.videoHeight*sc|0;
+      x.drawImage(video, 0, 0, c.width, c.height);
+      const code = jsQR(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height, {inversionAttempts:"dontInvert"});
+      if (code && code.data){ close(); onCode(code.data); return; }
+    }
+    raf = requestAnimationFrame(tick);
+  };
+  tick();
+}
 function parseQR(text, evId){
   const p = String(text||"").split("|");
   if (p[0]!=="MNR") return {err:{kind:"err", h:"QR no reconocido", d:"El código no pertenece a esta plataforma."}};
@@ -1319,7 +1369,7 @@ function viewHost(){
     act = `<button class="btn dark big" data-act="val-check">Comprobar validación</button>
       <button class="btn ghost big" data-act="val-resend">${ICON.mail}Reenviar email</button>
       <div class="row demo-inline"><span class="demo-chip">Demo</span><button class="btn sm ghost" data-act="val-sim">Simular que el médico valida</button></div>
-      <label class="scanbtn sm" for="cam">${ICON.scan}Escanear otro QR</label>`;
+      <button type="button" class="scanbtn sm" data-act="scan">${ICON.scan}Escanear otro QR</button>`;
   } else if (step==="scanned"){
     const {a} = h.scan, v = valOf(a);
     info = `<div class="person"><span class="eyebrow">Participante</span><b>${esc(a.nombre)} ${esc(a.apellidos)}</b><span class="muted">${esc(a.especialidad)}</span><span class="pills"><span class="pill p-dentro">✓ Médico validado${v&&v.validatedAt?" a las "+fmtTime(v.validatedAt):""}</span><span class="pill ${a.status==="dentro"?"p-dentro":a.status==="fuera"?"p-fuera":"p-pend"}">${stLabel(a)}</span></span></div>`;
@@ -1329,10 +1379,10 @@ function viewHost(){
     const r = h.last;
     info = `<div class="result big ${r.kind}" role="status"><span class="ic">${r.kind==="ok"?"✓":r.kind==="warn"?"!":"✕"}</span><span class="h">${esc(r.h)}</span>${r.n?`<span class="n">${esc(r.n)}</span>`:""}${r.time?`<span class="t num">${r.time}</span>`:""}<span class="muted d">${esc(r.d)}</span>${T("result")}</div>
       ${r.ev && r.ev.id!==h.evId ? evCard(r.ev) : ""}`;
-    act = `<label class="scanbtn sm" for="cam">${ICON.scan}Escanear siguiente</label>`;
+    act = `<button type="button" class="scanbtn sm" data-act="scan">${ICON.scan}Escanear siguiente</button>`;
   } else {
     info = howto;
-    act = `<label class="scanbtn" for="cam">${ICON.scan}Escanear QR<small>Abre la cámara y haz una foto al código</small></label>${T("scan","center")}`;
+    act = `<button type="button" class="scanbtn" data-act="scan">${ICON.scan}Escanear QR<small>Apunta la cámara al código QR</small></button>${T("scan","center")}`;
   }
   return hostShell(`${selBar}<div class="hs s-${step}"><div class="hs-info">${info}</div><div class="hs-act">${act}</div></div>`, true);
 }
@@ -1356,10 +1406,11 @@ function bindHost(){
     const rs=$('[data-act="val-resend"]'); if(rs) rs.onclick=()=>{ const v=valOf(h.scan.a); if(v){ v.sentAt=Date.now(); persist(); } h.justSent=true; render(); toast("Email reenviado a "+maskEmail(h.scan.a.email)); };
     const sim=$('[data-act="val-sim"]'); if(sim) sim.onclick=()=>{ markValidated(h.scan.a); toast("El médico ha validado su asistencia"); toScanned(); };
   }
-  $('[data-act="host-exit"]').onclick = ()=>{ if (S.user.role==="validator"){ S.user=null; S.view="events"; } else { S.view = S.eventId ? "event" : "events"; S.tab="exec"; } S.host={step:"idle"}; render(); };
+  $('[data-act="host-exit"]').onclick = ()=>{ if (S.user.role==="validator"){ S.user=null; S.view="events"; } else { S.view = S.eventId ? "event" : "events"; S.tab="exec"; } stopCam(); S.host={step:"idle"}; render(); };
   document.querySelectorAll("[data-pick]").forEach(b=>b.onclick=()=>{ h.evId=b.dataset.pick; h.step="idle"; render(); scrollTo(0,0); });
   const ch = $('[data-act="change-ev"]'); if (ch) ch.onclick = ()=>{ S.host={step:"idle", evId:null}; render(); };
   const cam = $("#cam"); if (!cam) return;
+  document.querySelectorAll('[data-act="scan"]').forEach(b=>b.onclick=()=>liveScan(onPayload, ()=>cam.click()));
   cam.onchange = e => {
     const f = e.target.files[0]; if(!f) return;
     const img = new Image(), url = URL.createObjectURL(f);
